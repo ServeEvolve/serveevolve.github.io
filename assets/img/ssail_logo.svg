@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="22pt" height="22pt" viewBox="0 0 22 22">
+  <!-- Outer rounded superchip die in Illini Navy -->
+  <rect x="0.5" y="0.5" width="21.0" height="21.0" rx="4.4" ry="4.4" fill="#13294B"/>
+  <!-- Subtle peripheral I/O pins -->
+  <g stroke="#FFFFFF" stroke-width="1.0" stroke-linecap="round" opacity="0.85">
+    <line x1="7.2" y1="2.2" x2="7.2" y2="3.5"/>
+    <line x1="14.8" y1="2.2" x2="14.8" y2="3.5"/>
+    <line x1="7.2" y1="18.5" x2="7.2" y2="19.8"/>
+    <line x1="14.8" y1="18.5" x2="14.8" y2="19.8"/>
+    <line x1="2.2" y1="7.2" x2="3.5" y2="7.2"/>
+    <line x1="2.2" y1="14.8" x2="3.5" y2="14.8"/>
+    <line x1="18.5" y1="7.2" x2="19.8" y2="7.2"/>
+    <line x1="18.5" y1="14.8" x2="19.8" y2="14.8"/>
+  </g>
+  <!-- High-bandwidth 2x2 mesh + diagonal fabric links -->
+  <g stroke="#FFFFFF" stroke-width="1.20" stroke-linecap="round">
+    <line x1="7.2" y1="7.2" x2="14.8" y2="7.2"/>
+    <line x1="7.2" y1="14.8" x2="14.8" y2="14.8"/>
+    <line x1="7.2" y1="7.2" x2="7.2" y2="14.8"/>
+    <line x1="14.8" y1="7.2" x2="14.8" y2="14.8"/>
+    <line x1="7.2" y1="14.8" x2="14.8" y2="7.2"/>
+  </g>
+  <!-- Navy collar around active core so orange tile sits cleanly at identical visual size -->
+  <rect x="11.65" y="4.05" width="6.3" height="6.3" rx="1.6" ry="1.6" fill="#13294B"/>
+  <!-- Three peer compute tiles (White) + active AI core tile (Illini Orange) -->
+  <rect x="4.7" y="4.7" width="5.0" height="5.0" rx="1.2" ry="1.2" fill="#FFFFFF"/>
+  <rect x="4.7" y="12.3" width="5.0" height="5.0" rx="1.2" ry="1.2" fill="#FFFFFF"/>
+  <rect x="12.3" y="12.3" width="5.0" height="5.0" rx="1.2" ry="1.2" fill="#FFFFFF"/>
+  <rect x="12.3" y="4.7" width="5.0" height="5.0" rx="1.2" ry="1.2" fill="#E84A27"/>
+</svg>

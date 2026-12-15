@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* theme: the saved choice, else the system setting; set before first paint to avoid a flash */try{var t=localStorage.getItem("se-theme"),q=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");document.documentElement.setAttribute("data-theme",t==="dark"||t==="light"?t:(q&&q.matches?"dark":"light"))}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ServeEvolve: An Autonomous Self-Improving LLM Serving System</title>
+<meta name="description" content="ServeEvolve evolves an LLM serving engine's scheduler, cache, runtime, and GPU kernels in isolated staging at zero live overhead, using a calibrated in-situ CPU simulator and multi-tier hardware verification. 1.35x geomean speedup over tuned flags on AMD MI300A and 1.25x on NVIDIA GH200.">
+<meta property="og:title" content="ServeEvolve: An Autonomous Self-Improving LLM Serving System">
+<meta property="og:description" content="A serving system that evolves its own scheduler, cache, runtime, and GPU kernels in isolated staging, at zero production overhead.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://serveevolve.github.io/">
+<link rel="canonical" href="https://serveevolve.github.io/">
+<link rel="icon" type="image/svg+xml" href="assets/img/ssail_logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Loaded without blocking first paint: where the font host is slow or unreachable, the page still renders at once in the fallback fonts. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
+<link rel="stylesheet" href="assets/css/site.css">
+<script defer src="assets/js/data.js"></script>
+<script defer src="assets/js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- shared arrowheads for the inline diagrams -->
+<svg class="dg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="ah-ink" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 7.4 4 0 7.4z" class="f-ink" stroke="none"/></marker>
+  <marker id="ah-cpu" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 7.4 4 0 7.4z" class="f-cpu" stroke="none"/></marker>
+  <marker id="ah-gpu" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 7.4 4 0 7.4z" class="f-gpu" stroke="none"/></marker>
+  <marker id="ah-ok" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 .6 7.4 4 0 7.4z" class="f-ok" stroke="none"/></marker>
+  <marker id="ah-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 7.4 4 0 7.4z" class="f-bad" stroke="none"/></marker>
+  <marker id="ah-se" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 7.4 4 0 7.4z" class="f-se" stroke="none"/></marker>
+</defs></svg>
+
+<div class="brandbar">
+  <a class="brand" href="#top"><img src="assets/img/ssail_logo.svg" alt="" width="26" height="26"><span>ServeEvolve</span></a>
+  <a class="org" href="https://supercomputing-system-ai-lab.github.io/" target="_blank" rel="noopener"><b>SSAIL</b><i aria-hidden="true"></i><span>UIUC</span></a>
+  <nav class="topnav" aria-label="Sections">
+    <a class="tn-sec" href="#top">Overview</a>
+    <a class="tn-sec" href="#results">Results</a>
+    <a class="tn-sec" href="#architecture">Architecture</a>
+    <a class="tn-sec" href="#code">Evolved Code</a>
+    <a class="tn-sec" href="#verification">Verification</a>
+    <a class="tn-sec" href="#economics">Economics</a>
+    <a class="tn-sec" href="#bibtex">BibTeX</a>
+    <a class="tn-paper" href="ServeEvolve.pdf"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h5.5L15 6v11.5H6zM11.5 2.5V6H15M8.5 10h4M8.5 13h4"/></svg>Paper (PDF)</a>
+    <button class="theme-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode" aria-pressed="false"><svg class="ti-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="ti-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+  </nav>
+</div>
+
+<nav class="float-toc" id="floatToc" aria-label="Contents">
+  <button class="toc-btn" type="button" aria-expanded="false" aria-controls="tocPanel" title="Contents">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12M4 10h8M4 14.5h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <span>Contents</span>
+  </button>
+  <div class="toc-panel" id="tocPanel">
+    <div class="toc-head"><span>Contents</span><button class="toc-close" type="button" aria-label="Hide contents">Hide</button></div>
+    <ol id="toc">
+      <li><a href="#top"><span>00</span>Overview</a></li>
+      <li><a href="#results"><span>01</span>Benchmark results</a></li>
+      <li><a href="#architecture"><span>02</span>Staging and the evolution loop</a></li>
+      <li><a href="#code"><span>03</span>Evolved code</a></li>
+      <li><a href="#verification"><span>04</span>Verification funnel and gates</a></li>
+      <li><a href="#economics"><span>05</span>Stopping, payback, and drift</a></li>
+      <li><a href="#bibtex"><span>06</span>BibTeX</a></li>
+    </ol>
+  </div>
+</nav>
+
+<main class="main" id="main" tabindex="-1">
+<div class="wrap">
+
+<header class="hero" id="top">
+  <a class="masthead wide" href="https://supercomputing-system-ai-lab.github.io/" target="_blank" rel="noopener"><img src="assets/img/ssail_logo.svg" alt="" width="30" height="30"><span><b>SSAIL</b> <i aria-hidden="true"></i>Supercomputing System and AI Lab, University of Illinois Urbana-Champaign</span></a>
+  <div class="mh-rule wide" aria-hidden="true"></div>
+
+  <h1 class="wide">ServeEvolve</h1>
+  <p class="subtitle wide">An Autonomous Self-Improving LLM Serving System</p>
+  <p class="question wide">Can a live LLM serving system diagnose shifting hardware and workload bottlenecks and safely evolve its own scheduler, cache, runtime, and GPU kernels — at zero production overhead?</p>
+
+  <p class="authors wide"><span>Banghao Chi</span><span>Roy Alameh</span><span>Miguel Aenlle</span><span>Xinyu Lian</span><span>Jiahuan Yu</span><span>Minjia Zhang</span></p>
+  <p class="affil wide">Supercomputing System and AI Lab (SSAIL), University of Illinois Urbana-Champaign</p>
+  <p class="emails wide">{banghao2, ralameh2, maenlle2, lian7, jiahuan2, minjiaz}@illinois.edu</p>
+
+  <p class="links wide">
+    <a class="primary" href="ServeEvolve.pdf"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h5.5L15 6v11.5H6zM11.5 2.5V6H15M8.5 10h4M8.5 13h4"/></svg>Read Paper (PDF)</a>
+    <a href="#results"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16V9M10 16V4M16 16v-5"/></svg>Explore Results</a>
+    <a href="#code"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4M11.2 4.5l-2.4 11"/></svg>Inspect Evolved Code</a>
+    <a href="#verification"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14l-5.2 6.2V16l-3.6-1.8v-4z"/></svg>Verification Funnel</a>
+    <a href="#bibtex"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4C5.5 4 5 5 5 6.5v1.8c0 1-.6 1.7-1.6 1.7 1 0 1.6.7 1.6 1.7v1.8C5 15 5.5 16 7.5 16M12.5 4c2 0 2.5 1 2.5 2.5v1.8c0 1 .6 1.7 1.6 1.7-1 0-1.6.7-1.6 1.7v1.8c0 1.5-.5 2.5-2.5 2.5"/></svg>BibTeX</a>
+  </p>
+
+  <p class="tldr"><span class="tldr-k">TL;DR</span>LLM inference engines serve chat, reinforcement-learning rollouts, and agentic coding, and each workload moves the bottleneck somewhere else in the stack: scheduling, KV and recurrent caching, runtime execution, or GPU kernels. <strong>ServeEvolve</strong> evolves engine commits in isolated staging while live serving keeps running the last verified commit. An <strong>in-situ simulator</strong> runs the engine's real scheduler and cache code on CPU, calibrated to GPU step latency, so scheduling and cache candidates are screened with zero GPUs, and kernel and runtime candidates lease a GPU only for brief microbenchmarks or mini-replays. Candidates that survive screening must pass <strong>semantic-parity and paired-replay gates</strong> on the target hardware before they are promoted.</p>
+
+  <dl class="meta wide">
+    <div><dt>1.36×</dt><dd>held-out geomean speedup over <em>Best swept</em> flags on 4×MI300A<span>1.35× on the optimization split, up to 1.58× on RL; 1.76× over stock <em>Default</em></span></dd></div>
+    <div><dt>1.25×</dt><dd>geomean speedup on 4×GH200 with no simulator porting<span>10,146 tok/s on RL; 75.0 s on the best Coding Turn seed</span></dd></div>
+    <div><dt>12–31×</dt><dd>faster screening on CPU than a GPU replay, with zero GPUs<span>within 4.1% step-latency error</span></dd></div>
+    <div><dt>63.4%</dt><dd>of candidate branches (227 of 358) filtered before any full GPU replay<span>0% overhead on live production serving</span></dd></div>
+    <div><dt>3.8 h</dt><dd>of RL serving on an 8-node (32-GPU) cluster repays the GPU search spend<span>5.8 h counting all GPU, CPU, and LLM spend</span></dd></div>
+  </dl>
+
+  <figure class="glance wide" aria-labelledby="glance-cap">
+    <p class="fig-k">At a glance: three ways to close the loop</p>
+    <div class="glance-grid">
+      <div>
+        <p class="gl-t"><span>(a)</span>Coupled hardware-only agent loop</p>
+        <svg class="dg" viewBox="0 0 360 138" role="img" aria-label="An agent holds a 4-GPU node for the whole loop. The GPUs sit idle while the LLM thinks, then run full replays of 26.5 to 44.9 minutes each.">
+          <rect class="b-neutral" x="2" y="42" width="70" height="54" rx="5"/>
+          <text class="t-b" x="37" y="66" text-anchor="middle">Agent</text>
+          <text class="t-s" x="37" y="82" text-anchor="middle">multi-turn</text>
+          <line class="ln" x1="72" y1="69" x2="103" y2="69" marker-end="url(#ah-ink)"/>
+          <text class="t-xs t-it" x="87" y="62" text-anchor="middle">holds</text>
+          <rect class="b-zone" x="106" y="10" width="252" height="118" rx="7"/>
+          <text class="t-xs" x="118" y="28">4-GPU node, held for the whole loop</text>
+          <rect class="b-bad" x="116" y="40" width="112" height="76" rx="5"/>
+          <text class="t-b c-bad" x="172" y="73" text-anchor="middle">Idle GPUs</text>
+          <text class="t-s" x="172" y="89" text-anchor="middle">while the LLM thinks</text>
+          <rect class="b-gpu" x="236" y="40" width="112" height="76" rx="5"/>
+          <text class="t-b" x="292" y="73" text-anchor="middle">Full replay</text>
+          <text class="t-s" x="292" y="89" text-anchor="middle">26.5 to 44.9 min</text>
+        </svg>
+        <p>Every trial costs a full replay, and the node waits during reasoning and editing. Few serial trials fit in a practical budget.</p>
+      </div>
+      <div>
+        <p class="gl-t"><span>(b)</span>Unverified proxy simulator</p>
+        <svg class="dg" viewBox="0 0 360 138" role="img" aria-label="An agent searches inside a proxy simulator that contains mock policies and no engine code. A sim-to-real gap from stale kernel costs leads to out-of-memory crashes and multi-second stalls on real GPUs.">
+          <rect class="b-neutral" x="2" y="42" width="48" height="54" rx="5"/>
+          <text class="t-b" x="26" y="73" text-anchor="middle">Agent</text>
+          <line class="ln" x1="50" y1="69" x2="60" y2="69" marker-end="url(#ah-ink)"/>
+          <rect class="b-paper" x="63" y="32" width="86" height="74" rx="5"/>
+          <text class="t-b" x="106" y="58" text-anchor="middle">Proxy sim</text>
+          <text class="t-s" x="106" y="75" text-anchor="middle">mock policies,</text>
+          <text class="t-s" x="106" y="89" text-anchor="middle">no engine code</text>
+          <line class="ln-bad" x1="149" y1="69" x2="159" y2="69" marker-end="url(#ah-bad)"/>
+          <rect class="b-bad" x="162" y="32" width="110" height="74" rx="5"/>
+          <text class="t-b c-bad" x="217" y="58" text-anchor="middle">Sim-to-real gap</text>
+          <text class="t-s" x="217" y="75" text-anchor="middle">stale kernel and</text>
+          <text class="t-s" x="217" y="89" text-anchor="middle">host-CPU costs</text>
+          <line class="ln-bad" x1="272" y1="69" x2="282" y2="69" marker-end="url(#ah-bad)"/>
+          <rect class="b-gpu" x="285" y="32" width="73" height="74" rx="5"/>
+          <text class="t-b" x="321.5" y="58" text-anchor="middle">Real GPUs</text>
+          <text class="t-s c-bad" x="321.5" y="75" text-anchor="middle">OOM and</text>
+          <text class="t-s c-bad" x="321.5" y="89" text-anchor="middle">GPU stalls</text>
+        </svg>
+        <p>Search is fast but disconnected from the real engine source and kernel costs, so simulated gains fail when deployed.</p>
+      </div>
+      <div class="hl">
+        <p class="gl-t"><span>(c)</span>ServeEvolve</p>
+        <svg class="dg" viewBox="0 0 360 138" role="img" aria-label="Parallel agents screen candidates in an in-situ CPU simulator that runs the real engine's scheduler and cache code with zero GPUs. Survivors pass targeted GPU gates, semantic parity and paired replay, before a verified commit is promoted.">
+          <rect class="b-neutral" x="8" y="37" width="58" height="54" rx="5"/>
+          <rect class="b-neutral" x="2" y="45" width="58" height="54" rx="5"/>
+          <text class="t-b" x="31" y="69" text-anchor="middle">Parallel</text>
+          <text class="t-b" x="31" y="85" text-anchor="middle">agents</text>
+          <line class="ln-cpu" x1="66" y1="70" x2="77" y2="70" marker-end="url(#ah-cpu)"/>
+          <rect class="b-cpu" x="80" y="22" width="146" height="96" rx="5"/>
+          <text class="t-b" x="153" y="50" text-anchor="middle">In-situ CPU simulator</text>
+          <text class="t-s" x="153" y="68" text-anchor="middle">runs the real engine's</text>
+          <text class="t-s" x="153" y="82" text-anchor="middle">scheduler and cache</text>
+          <text class="t-s c-cpu" x="153" y="102" text-anchor="middle" font-weight="600">zero GPUs</text>
+          <line class="ln-gpu" x1="226" y1="70" x2="237" y2="70" marker-end="url(#ah-gpu)"/>
+          <rect class="b-gpu" x="240" y="10" width="118" height="118" rx="7"/>
+          <text class="t-xs" x="299" y="28" text-anchor="middle">Targeted GPU gates</text>
+          <rect class="b-paper" x="250" y="37" width="98" height="26" rx="4"/>
+          <text class="t-s" x="299" y="54" text-anchor="middle" font-weight="600">Semantic parity</text>
+          <rect class="b-paper" x="250" y="69" width="98" height="26" rx="4"/>
+          <text class="t-s" x="299" y="86" text-anchor="middle" font-weight="600">Paired replay</text>
+          <text class="t-xs c-ok" x="299" y="115" text-anchor="middle" font-weight="600">promote if verified</text>
+        </svg>
+        <p>Agents and screening run on CPU against the engine's own Python code. GPUs are leased only for calibration, kernel checks, and verification.</p>
+      </div>
+    </div>
+    <ul class="glance-key dg" aria-hidden="true">
+      <li><i style="--c:var(--rule-2);--f:var(--panel)"></i>LLM agent</li>
+      <li><i style="--c:var(--sky);--f:var(--sky-soft)"></i>CPU simulation</li>
+      <li><i style="--c:var(--verm);--f:var(--verm-soft)"></i>GPU hardware</li>
+      <li><i class="dash" style="--c:var(--bad);--f:var(--bad-soft)"></i>Idle time or failure</li>
+    </ul>
+    <figcaption id="glance-cap">Execution loops for inference evolution. On 4×MI300A a clean replay takes 26.5 to 44.9 minutes at <em>Best swept</em>, which bounds how many trials a hardware-only loop can afford. Simulator-only search exploits simulator approximations and turns simulated gains into out-of-memory crashes, stalls, and parity errors on hardware.</figcaption>
+  </figure>
+</header>
+
+<noscript><p>The interactive figures on this page need JavaScript. All numbers are also in the <a href="ServeEvolve.pdf">paper (PDF)</a>.</p></noscript>
+
+<!-- =============================== 01 RESULTS =============================== -->
+<section class="sec" id="results">
+  <div class="sec-h"><span class="no">01</span><h2>Benchmark results and multi-round trajectories</h2></div>
+
+  <p class="lead">Every comparison starts from the same place: a 32-trial Bayesian flag sweep per task, called <em>Best swept</em>. The speedups below are measured over that tuned baseline, not over stock defaults.</p>
+  <p>On a 4×MI300A node serving <code>Qwen3.8-27B</code>, ServeEvolve reaches <strong>1.35×</strong> optimization and <strong>1.36×</strong> held-out geomean speedup across four tasks (1.54× and 1.76× over stock <em>Default</em>). A hardware-only agent (<em>SA-HW</em>) stalls at 1.03× and produces no verified gain in 11 of 12 runs, because each replay takes tens of minutes. Giving a single agent session ServeEvolve's simulator and verifier (<em>SA+SE</em>) lifts it to 1.19×, and the best of four such sessions (<em>Bo4+SE</em>) reaches 1.29×.</p>
+  <p>The remaining gap comes from compounding. Once early kernel commits speed up forward steps, host-scheduling and prefill-interference bottlenecks that were masked move onto the critical path. Independent one-shot sessions cannot build on those structural changes. A multi-round loop with attribution, re-calibration, and a ledger can: RL throughput reaches 5,121 tok/s versus 4,388 for <em>Bo4+SE</em>.</p>
+
+  <figure class="card wide" id="res-card">
+    <div class="card-top">
+      <div>
+        <p class="card-title" id="res-title">End-to-end speedup over Best swept</p>
+        <p class="card-sub" id="res-sub"></p>
+      </div>
+      <div class="seg hw" role="group" aria-label="Hardware platform" id="res-hw">
+        <button type="button" data-hw="mi300a" aria-pressed="true"><b>AMD 4×MI300A</b><small>ROCm 7.2, AITER</small></button>
+        <button type="button" data-hw="gh200" aria-pressed="false"><b>NVIDIA 4×GH200</b><small>CUDA 13.0, FlashInfer</small></button>
+      </div>
+    </div>
+    <div class="ctl-row">
+      <div class="seg" role="tablist" aria-label="View" id="res-view">
+        <button type="button" role="tab" data-view="e2e" aria-selected="true">End-to-End Speedup</button>
+        <button type="button" role="tab" data-view="traj" aria-selected="false">24h Evolution Trajectories</button>
+        <button type="button" role="tab" data-view="decomp" aria-selected="false">Code vs. Flag Decomposition</button>
+      </div>
+      <div class="ctl-row" id="res-ctl" style="margin-top:0"></div>
+    </div>
+    <div class="plot" id="res-plot"><div class="plot-scroll" id="res-plot-in"></div></div>
+    <p class="swipe" aria-hidden="true">Swipe sideways to see the whole chart</p>
+    <ul class="legend" id="res-legend"></ul>
+    <p class="fine" id="res-note"></p>
+  </figure>
+
+  <details class="fold wide" id="tbl-fold" open>
+    <summary><span class="fold-k">Table</span><span class="fold-t">Full comparison table, all systems and tasks</span><span class="fold-open">Show</span><span class="fold-close">Hide</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+    <div class="fold-body">
+      <div class="tbl-cap">
+        <div class="seg sm" role="group" aria-label="Table" id="tbl-hw">
+          <button type="button" data-hw="mi300a" aria-pressed="true">4×MI300A main benchmark (Table 2)</button>
+          <button type="button" data-hw="gh200" aria-pressed="false">4×GH200 cross-vendor transfer (Table 3, per-seed Table 17)</button>
+        </div>
+      </div>
+      <div id="tbl-main"></div>
+    </div>
+  </details>
+
+  <h3>What the promoted commits change</h3>
+  <p>Across the 12 MI300A runs, ServeEvolve promoted <strong>66 commits</strong>. 88% modify engine source and 12% refine flags after custom code has shifted the flag frontier. One third (22 of 66) author mechanisms that do not exist in stock SGLang: schedulers such as token-clock TPOT-slack deferral and late-prefill chunk parking, custom Triton kernels such as Split-KV attention, and pipelines that overlap communication with compute. Over half (36 of 66) specialize ROCm and AITER execution to the task's batch shapes. 85% of all commits target model-agnostic scheduling, GEMM, attention, and collective subsystems.</p>
+  <figure class="res" style="margin-top:24px">
+    <div class="res-h">66 promoted MI300A commits by subsystem<span>82 files changed (45 unique), +9,938 / −115 lines</span></div>
+    <div class="segbar static" role="img" aria-label="Promoted commits by subsystem: scheduling and admission 10, KV and Mamba cache 3, GEMM and runtime 37, GDN and attention 16.">
+      <span class="k-ctrl" style="--w:10" title="Scheduling and admission: 10 commits (15.2%)">10</span>
+      <span class="k-cross" style="--w:3" title="KV and Mamba cache: 3 commits (4.5%)"></span>
+      <span class="k-data dark-ink" style="--w:37" title="GEMM and runtime: 37 commits (56.1%)">37</span>
+      <span class="dark-ink mix" style="--w:16;--c:color-mix(in srgb, var(--verm) 55%, var(--paper))" title="GDN and attention: 16 commits (24.2%)">16</span>
+    </div>
+    <ul class="res-key">
+      <li class="k-ctrl"><i></i>Scheduling and admission, 10 (15.2%)</li>
+      <li class="k-cross"><i></i>KV and Mamba cache, 3 (4.5%)</li>
+      <li class="k-data"><i></i>GEMM and runtime, 37 (56.1%)</li>
+      <li style="--c:color-mix(in srgb, var(--verm) 55%, var(--paper))"><i></i>GDN and attention, 16 (24.2%)</li>
+    </ul>
+  </figure>
+</section>
+
+<!-- =============================== 02 ARCHITECTURE =============================== -->
+<section class="sec" id="architecture">
+  <div class="sec-h"><span class="no">02</span><h2>Zero-interference staging and the five-stage evolution loop</h2></div>
+
+  <p class="lead">Mutating a scheduler or a GPU kernel inside live serving risks crashes, silent corruption, and tail-latency spikes. ServeEvolve never touches the live engine. It serves the last promoted commit at zero overhead and evolves the next one in staging, on captured traces.</p>
+  <p>In staging, the controller, the coding agents, and <em>K</em> parallel simulations all run on CPU hosts. GPUs are leased on demand for hardware ground truth only: calibration, kernel profiling, microbenchmarks, smoke tests, and verification. No GPU is held while an LLM is reasoning. Every trial is logged in an append-only ledger that records the attributed bottleneck, the simulated gain, the hardware verdict, and the spend, so later rounds do not repeat failed ideas.</p>
+
+  <figure class="card wide arch" id="arch">
+    <div class="card-top">
+      <div>
+        <p class="card-title">ServeEvolve architecture</p>
+        <p class="card-sub">Select a stage in the diagram or in the row below it.</p>
+      </div>
+    </div>
+    <div class="plot plot-scroll">
+      <svg class="dg arch-svg" viewBox="0 0 1120 508" role="group" aria-label="Architecture: a zero-overhead live serving plane on top; a CPU-only staging loop with five stages in the middle; on-demand GPUs leased by stages one to four below; an append-only ledger at the bottom.">
+        <!-- live plane -->
+        <g class="hot" data-stage="live" tabindex="0" role="button" aria-label="Live serving plane and causal sandbox">
+          <rect class="b-ok" x="1" y="1" width="1118" height="86" rx="8"/>
+          <text class="t-b" x="18" y="28">Live serving</text>
+          <text class="t-s" x="18" y="45">zero overhead,</text>
+          <text class="t-s" x="18" y="59">promoted commits only</text>
+          <rect class="b-paper" x="250" y="20" width="230" height="48" rx="6"/>
+          <text class="t-b" x="365" y="41" text-anchor="middle">Drift monitor</text>
+          <text class="t-s" x="365" y="57" text-anchor="middle">sliding-window trigger</text>
+          <rect class="b-paper" x="840" y="20" width="230" height="48" rx="6"/>
+          <text class="t-b" x="955" y="41" text-anchor="middle">Serving engine</text>
+          <text class="t-s" x="955" y="57" text-anchor="middle">runs the promoted commit</text>
+          <line class="ln" x1="840" y1="44" x2="483" y2="44" marker-end="url(#ah-ink)"/>
+          <text class="t-xs t-it" x="661" y="37" text-anchor="middle">live telemetry</text>
+          <text class="t-xs" x="661" y="60" text-anchor="middle">captured traces feed staging, read-only</text>
+          <rect class="hl" x="1" y="1" width="1118" height="86" rx="8"/>
+        </g>
+        <line class="ln ln-dash" x1="0" y1="102" x2="1120" y2="102" style="stroke:var(--rule-2)"/>
+        <text class="t-xs t-it" x="620" y="99" text-anchor="middle">isolation boundary</text>
+        <path class="ln-se ln-dash" d="M300 68V183" marker-end="url(#ah-se)"/>
+        <text class="t-xs c-se" x="308" y="99" font-weight="600">warm restart from the ledger</text>
+        <path class="ln-ok" d="M1030 184V70" marker-end="url(#ah-ok)"/>
+        <text class="t-xs c-ok" x="1022" y="99" text-anchor="end" font-weight="600">promote</text>
+
+        <!-- staging zone -->
+        <rect class="b-neutral" x="1" y="116" width="1118" height="220" rx="8"/>
+        <text class="t-b" x="18" y="138">CPU-only staging</text>
+        <text class="t-s" x="134" y="138">agents, simulator, controller</text>
+        <path class="ln-cpu" d="M950 184V162H400V183" marker-end="url(#ah-cpu)"/>
+        <text class="t-xs t-it" x="675" y="156" text-anchor="middle">round r + 1</text>
+        <path class="ln-cpu ln-dash" d="M400 162H132V183" marker-end="url(#ah-cpu)"/>
+        <text class="t-xs t-it" x="216" y="156" text-anchor="middle">re-calibrate</text>
+        <line class="ln-cpu" x1="230" y1="252" x2="245" y2="252" marker-end="url(#ah-cpu)"/>
+        <line class="ln-cpu" x1="444" y1="252" x2="459" y2="252" marker-end="url(#ah-cpu)"/>
+        <line class="ln-cpu" x1="658" y1="252" x2="673" y2="252" marker-end="url(#ah-cpu)"/>
+        <line class="ln-cpu" x1="872" y1="252" x2="887" y2="252" marker-end="url(#ah-cpu)"/>
+
+        <g class="hot" data-stage="1" tabindex="0" role="button" aria-label="Stage 1: in-situ calibration">
+          <rect class="b-paper" x="34" y="184" width="196" height="136" rx="6"/>
+          <circle class="badge" cx="54" cy="208" r="11"/><text class="badge-t" x="54" y="212" text-anchor="middle">1</text>
+          <text class="t-b" x="74" y="205">In-situ</text><text class="t-b" x="74" y="220">calibration</text>
+          <text class="t-s" x="48" y="250">Measure replay noise; fit a</text>
+          <text class="t-s" x="48" y="265">hybrid step-latency predictor</text>
+          <text class="t-s" x="48" y="280">from one synchronous replay.</text>
+          <text class="t-xs" x="48" y="304">CPU-coupled virtual clock</text>
+          <rect class="hl" x="34" y="184" width="196" height="136" rx="6"/>
+        </g>
+        <g class="hot" data-stage="2" tabindex="0" role="button" aria-label="Stage 2: counterfactual attribution and planning">
+          <rect class="b-paper" x="248" y="184" width="196" height="136" rx="6"/>
+          <circle class="badge" cx="268" cy="208" r="11"/><text class="badge-t" x="268" y="212" text-anchor="middle">2</text>
+          <text class="t-b" x="288" y="205">Counterfactual</text><text class="t-b" x="288" y="220">attribution</text>
+          <text class="t-s" x="262" y="250">What-if CPU probes and a</text>
+          <text class="t-s" x="262" y="265">cached kernel profile bound</text>
+          <text class="t-s" x="262" y="280">the recoverable headroom.</text>
+          <text class="t-xs" x="262" y="304">Planner: up to K = 4 branches</text>
+          <rect class="hl" x="248" y="184" width="196" height="136" rx="6"/>
+        </g>
+        <g class="hot" data-stage="3" tabindex="0" role="button" aria-label="Stage 3: simulator-routed K-way exploration">
+          <rect class="b-paper" x="462" y="184" width="196" height="136" rx="6"/>
+          <circle class="badge" cx="482" cy="208" r="11"/><text class="badge-t" x="482" y="212" text-anchor="middle">3</text>
+          <text class="t-b" x="502" y="205">Sim-routed K-way</text><text class="t-b" x="502" y="220">exploration</text>
+          <rect class="b-se" x="474" y="236" width="88" height="22" rx="4"/><text class="t-s" x="518" y="251" text-anchor="middle" font-weight="600">Control-plane</text>
+          <text class="t-xs" x="568" y="251">CPU simulator</text>
+          <rect class="b-gpu" x="474" y="263" width="88" height="22" rx="4"/><text class="t-s" x="518" y="278" text-anchor="middle" font-weight="600">Data-plane</text>
+          <text class="t-xs" x="568" y="278">GPU microbench</text>
+          <rect class="b-ok" x="474" y="290" width="88" height="22" rx="4"/><text class="t-s" x="518" y="305" text-anchor="middle" font-weight="600">Cross-layer</text>
+          <text class="t-xs" x="568" y="305">both, coupled</text>
+          <rect class="hl" x="462" y="184" width="196" height="136" rx="6"/>
+        </g>
+        <g class="hot" data-stage="4" tabindex="0" role="button" aria-label="Stage 4: multi-tier verification">
+          <rect class="b-paper" x="676" y="184" width="196" height="136" rx="6"/>
+          <circle class="badge" cx="696" cy="208" r="11"/><text class="badge-t" x="696" y="212" text-anchor="middle">4</text>
+          <text class="t-b" x="716" y="205">Multi-tier</text><text class="t-b" x="716" y="220">verification</text>
+          <rect class="b-neutral" x="688" y="236" width="172" height="22" rx="4"/><text class="t-s" x="774" y="251" text-anchor="middle" font-weight="600">Static AST &amp; Diff Review</text>
+          <rect class="b-gpu" x="688" y="263" width="172" height="22" rx="4"/><text class="t-s" x="774" y="278" text-anchor="middle" font-weight="600">Concurrent Semantic Parity</text>
+          <rect class="b-gpu" x="688" y="290" width="172" height="22" rx="4"/><text class="t-s" x="774" y="305" text-anchor="middle" font-weight="600">Two-Run Paired Replay</text>
+          <rect class="hl" x="676" y="184" width="196" height="136" rx="6"/>
+        </g>
+        <g class="hot" data-stage="5" tabindex="0" role="button" aria-label="Stage 5: convergence and promotion">
+          <rect class="b-paper" x="890" y="184" width="196" height="136" rx="6"/>
+          <circle class="badge" cx="910" cy="208" r="11"/><text class="badge-t" x="910" y="212" text-anchor="middle">5</text>
+          <text class="t-b" x="930" y="205">Convergence</text><text class="t-b" x="930" y="220">and promotion</text>
+          <text class="t-s" x="904" y="250">Zero-headroom breakers and</text>
+          <text class="t-s" x="904" y="265">patience P stop the search.</text>
+          <text class="t-s" x="904" y="280">Verified commits go live.</text>
+          <text class="t-xs" x="904" y="304">Default P = 3</text>
+          <rect class="hl" x="890" y="184" width="196" height="136" rx="6"/>
+        </g>
+
+        <!-- GPU leases -->
+        <rect class="b-gpu" x="1" y="352" width="1118" height="98" rx="8"/>
+        <text x="1102" y="373" text-anchor="end"><tspan class="t-b c-gpu">On-demand GPUs</tspan><tspan class="t-s" dx="10">leased only for ground truth</tspan></text>
+        <g>
+          <path class="ln-gpu" d="M125 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M139 384V323" marker-end="url(#ah-gpu)"/>
+          <path class="ln-gpu ln-dash" d="M339 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu ln-dash" d="M353 384V323" marker-end="url(#ah-gpu)"/>
+          <path class="ln-gpu" d="M553 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M567 384V323" marker-end="url(#ah-gpu)"/>
+          <path class="ln-gpu" d="M767 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M781 384V323" marker-end="url(#ah-gpu)"/>
+        </g>
+        <rect class="b-paper" x="34" y="384" width="196" height="50" rx="6" style="stroke:var(--verm)"/>
+        <text class="t-b" x="132" y="405" text-anchor="middle">Baseline replays</text><text class="t-s" x="132" y="421" text-anchor="middle">and shape probes</text>
+        <rect class="b-paper" x="248" y="384" width="196" height="50" rx="6" style="stroke:var(--verm)"/>
+        <text class="t-b" x="346" y="405" text-anchor="middle">Kernel profile</text><text class="t-s" x="346" y="421" text-anchor="middle">short, cached across rounds</text>
+        <rect class="b-paper" x="462" y="384" width="196" height="50" rx="6" style="stroke:var(--verm)"/>
+        <text class="t-b" x="560" y="405" text-anchor="middle">Microbenchmark</text><text class="t-s" x="560" y="421" text-anchor="middle">or bounded mini-replay</text>
+        <rect class="b-paper" x="676" y="384" width="196" height="50" rx="6" style="stroke:var(--verm)"/>
+        <text class="t-b" x="774" y="405" text-anchor="middle">Parity checks</text><text class="t-s" x="774" y="421" text-anchor="middle">and paired full replays</text>
+        <rect class="b-ok" x="890" y="384" width="196" height="50" rx="6"/>
+        <text class="t-b c-ok" x="988" y="405" text-anchor="middle">Zero LLM-wait</text><text class="t-s" x="988" y="421" text-anchor="middle">GPU bubble</text>
+
+        <!-- ledger -->
+        <rect class="b-neutral" x="1" y="466" width="1118" height="40" rx="8"/>
+        <text x="560" y="491" text-anchor="middle"><tspan class="t-b">Append-only ledger</tspan><tspan class="t-s" dx="10">simulated gain, measured gain, sim-to-real gap, and spend for every trial, visible to all stages</tspan></text>
+      </svg>
+    </div>
+    <p class="swipe" aria-hidden="true">Swipe sideways to see the whole diagram</p>
+    <ul class="glance-key dg" aria-hidden="true">
+      <li><svg width="28" height="10" viewBox="0 0 28 10"><line class="ln-cpu" x1="0" y1="5" x2="24" y2="5" marker-end="url(#ah-cpu)"/></svg>CPU flow</li>
+      <li><svg width="28" height="10" viewBox="0 0 28 10"><line class="ln-gpu" x1="0" y1="5" x2="24" y2="5" marker-end="url(#ah-gpu)"/></svg>GPU lease and result</li>
+      <li><svg width="28" height="10" viewBox="0 0 28 10"><line class="ln-ok" x1="0" y1="5" x2="23" y2="5" marker-end="url(#ah-ok)"/></svg>Promote</li>
+      <li><svg width="28" height="10" viewBox="0 0 28 10"><line class="ln-cpu ln-dash" x1="0" y1="5" x2="28" y2="5"/></svg>Feedback or cached</li>
+    </ul>
+
+    <div class="stages" role="tablist" aria-label="Stage" id="stage-tabs">
+      <button type="button" role="tab" data-stage="live" aria-selected="true"><span class="st-k">Live plane</span><span class="st-t">Serving and causal sandbox</span></button>
+      <button type="button" role="tab" data-stage="1" aria-selected="false"><span class="st-k">Stage 1</span><span class="st-t">Calibrated in-situ simulation</span></button>
+      <button type="button" role="tab" data-stage="2" aria-selected="false"><span class="st-k">Stage 2</span><span class="st-t">Attribution and planning</span></button>
+      <button type="button" role="tab" data-stage="3" aria-selected="false"><span class="st-k">Stage 3</span><span class="st-t">Simulator-routed exploration</span></button>
+      <button type="button" role="tab" data-stage="4" aria-selected="false"><span class="st-k">Stage 4</span><span class="st-t">Multi-tier verification</span></button>
+      <button type="button" role="tab" data-stage="5" aria-selected="false"><span class="st-k">Stage 5</span><span class="st-t">Convergence and re&#8209;calibration</span></button>
+    </div>
+
+    <div class="stage-panel" data-stage="live">
+      <div>
+        <h4 aria-level="3">Live serving plane and causal sandbox</h4>
+        <p>The live engine runs only promoted commits, so evolution adds zero production overhead. Staging reads captured traces and never writes to the serving path. A sliding-window monitor on live telemetry triggers a warm restart when rolling performance drops by more than 2.0σ of its stationary window, or when an SLO or objective changes.</p>
+        <p>Two containers keep the evaluation honest. Evolution runs in a staging container with the held-out test traces unmounted and API credentials stripped from child processes. Only after evolution exits does a fresh evaluation container, with every coding-agent binary, configuration directory, and credential masked out, mount the held-out traces read-only, run the full concurrent parity suite, and execute five clean replays.</p>
+      </div>
+      <ul class="facts">
+        <li><b>0%</b><span>live overhead: evolution runs on captured traces in staging</span></li>
+        <li><b>2 containers</b><span>held-out traces stay unmounted until the agents and their credentials are gone</span></li>
+        <li><b>Causal replay</b><span>output-length caps and future inter-turn pauses are withheld; tool outcomes stay encrypted at HTTP ingress until decoding finishes</span></li>
+        <li><b>6 of 6</b><span>traffic surges of 1.15× or more detected within 1 to 2 replays, at a 1.0% false-positive rate on stationary windows</span></li>
+      </ul>
+    </div>
+    <div class="stage-panel" data-stage="1" hidden>
+      <div>
+        <h4 aria-level="3">Stage 1: calibrated in-situ simulation</h4>
+        <p>The simulator executes each candidate's real scheduler, radix cache, and KV and recurrent-state allocators on CPU, with zero GPUs. There is no mock policy to port. One synchronous GPU replay plus boundary probes fits a hybrid step-latency predictor: a non-negative ridge trend with a monotonic gradient-boosted residual over six features (the forward mode plus five batch-shape dimensions). The trees capture step jumps at tile and graph-bucket boundaries inside the calibrated domain, and the linear trend keeps scaling monotonic outside it.</p>
+        <p>The virtual clock is coupled to host-CPU time. It advances by the larger of the CPU and GPU step cost, so a slow Python control path costs in simulation what it would cost in production.</p>
+      </div>
+      <ul class="facts">
+        <li><b>12–31×</b><span>faster than a GPU replay: 65 to 138 s on CPU versus 26 to 45 min</span></li>
+        <li><b>1.8–4.1%</b><span>in-hull step-latency error on MI300A (0.3 to 4.1% end-to-end objective error)</span></li>
+        <li><b>2.0–6.0%</b><span>step error on GH200 after the first calibration, versus 32 to 70% for SGLang's static roofline model</span></li>
+        <li><b>−40% vs. −37%</b><span>simulated versus measured throughput loss for an injected O(N²) scheduler scan; a zero-CPU clock predicts −0.2%</span></li>
+        <li><b>$0.98</b><span>CPU simulation cost per 24 h run, 0.24% of spend</span></li>
+      </ul>
+    </div>
+    <div class="stage-panel" data-stage="2" hidden>
+      <div>
+        <h4 aria-level="3">Stage 2: counterfactual attribution and orthogonal planning</h4>
+        <p>Before any code is edited, the controller runs eight what-if CPU simulations in parallel: a baseline, and variants that expand cache capacity, widen admission, refine prefill pacing, reorder the queue, zero out host-CPU cost, or halve GPU step latency. When halving step latency matters, a short on-device profiler pass splits GEMM from non-GEMM time and names the dominant operators. A diagnosis agent combines these deltas with read-only inspection of telemetry, flags, engine source, and the ledger. Source inspection catches structural bugs that no resource knob exposes.</p>
+        <p>A planner then emits up to <em>K</em> = 4 non-overlapping branch hypotheses, each tagged control-plane, data-plane, or cross-layer. Hypotheses that only make sense together are marked as coupled and merged before verification.</p>
+      </div>
+      <ul class="facts">
+        <li><b>80.6%</b><span>mechanism accuracy on 12 blinded cases (86.1% top-3 file recall), versus 69.4% for an unprobed single agent and 50.0% for picking the largest probe</span></li>
+        <li><b>0.0%</b><span>false positives on compute-saturated cases with no headroom</span></li>
+        <li><b>61%</b><span>of promoted commits (40 of 66) come from non-primary branches #2 to #4, rescuing 40% of productive rounds</span></li>
+        <li><b>90% / 35%</b><span>of the chat / RL gain is lost when attribution is removed</span></li>
+      </ul>
+    </div>
+    <div class="stage-panel" data-stage="3" hidden>
+      <div>
+        <h4 aria-level="3">Stage 3: simulator-routed <em>K</em>-way exploration</h4>
+        <p>Explorer agents implement each branch in an isolated git worktree and are routed by what the simulator can see. Control-plane branches (scheduling, admission, chunking, eviction, pool sizing) screen directly on CPU at zero GPU occupancy. Data-plane branches edit on CPU and lease a GPU briefly: a kernel microbenchmark runs baseline, candidate, baseline over the task's dominant batch shapes, compares full output tensors, and projects the step-level speedup from the operator's profiled time share. Cross-layer branches co-design a scheduler and a kernel in one worktree and feed the measured kernel speedup back into the CPU simulation.</p>
+        <p>Explorers run with an uncapped tool-call horizon inside a 4-hour wall-clock cap per branch, so kernel work can iterate through microbenchmarks and numerical debugging.</p>
+      </div>
+      <ul class="facts">
+        <li><b>0 GPU-h</b><span>held during LLM coding and CPU simulation</span></li>
+        <li><b>160 of 358</b><span>branches are filtered here, before review</span></li>
+        <li><b>≥ 1.005×</b><span>projected step speedup a kernel must show; an operator speedup <em>S</em><sub>op</sub> on time share <em>p</em> projects to 1 / ((1 − <em>p</em>) + <em>p</em> / <em>S</em><sub>op</sub>)</span></li>
+        <li><b>28.0%</b><span>of active GPU time goes to these brief kernel checks</span></li>
+      </ul>
+    </div>
+    <div class="stage-panel" data-stage="4" hidden>
+      <div>
+        <h4 aria-level="3">Stage 4: multi-tier verification</h4>
+        <p>Survivors pass three tiers ordered by GPU cost. <strong>Static AST &amp; Diff Review</strong> costs no GPU time: AST and binary diff checks enforce pinned flags and block added file or environment reads and hardcoded trace IDs, then a reviewer agent with no shell access rejects undeclared edits, precision shortcuts, and races. <strong>Concurrent Semantic Parity</strong> boots the candidate once and compares its token log-probabilities against the baseline in serial, concurrent, and decode regimes. <strong>Two-Run Paired Replay</strong> then runs the full trace: a candidate below +1.0σ<sub>task</sub> aborts after one replay, and a winner must repeat the result and clear +1.5σ<sub>task</sub> on the two-run mean.</p>
+        <p>σ<sub>task</sub> is the replay-to-replay noise of the baseline on that task, measured at calibration.</p>
+      </div>
+      <ul class="facts">
+        <li><b>65.6% → 2.7%</b><span>false promotions of a no-op under hardware jitter: naive single-run acceptance versus the paired check</span></li>
+        <li><b>13 of 13</b><span>injected numerical, precision, and cache-corruption faults blocked</span></li>
+        <li><b>79.6%</b><span>of completed-replay rejections (39 of 49) abort after a single run</span></li>
+        <li><b>+1.9 s</b><span>for a live-cache parity check after each replay, at zero extra restarts</span></li>
+      </ul>
+    </div>
+    <div class="stage-panel" data-stage="5" hidden>
+      <div>
+        <h4 aria-level="3">Stage 5: convergence, re-calibration, and promotion</h4>
+        <p>A deterministic controller decides when to stop. Two zero-headroom circuit breakers halt saturated workloads immediately: one when the remaining physical bound is below the noise floor, one when the recoverable headroom is. Otherwise the search halts once cumulative verified gain over the last <em>P</em> hardware-verified rounds falls below 1.5σ<sub>task</sub> (default <em>P</em> = 3). Rounds filtered entirely on CPU cost no patience.</p>
+        <p>Whenever a promoted commit changes GPU execution, or pushes more than 20% of simulated batches outside the calibrated feature hull, the predictor is re-fit before the next round. Promoted commits go live. If the monitor later detects drift, staging warm-restarts from the ledger.</p>
+      </div>
+      <ul class="facts">
+        <li><b>12 of 12</b><span>saturated cases halted at round 1, with zero premature stops on live runs</span></li>
+        <li><b>52</b><span>automatic re-calibrations across 12 runs, holding step error after re-calibration to 1.0 to 4.5%</span></li>
+        <li><b>100%</b><span>of the 24 h optimization gain is captured at the default <em>P</em> = 3 ($404 versus $413)</span></li>
+        <li><b>26% / 67%</b><span>of the chat / RL gain is lost without the ledger</span></li>
+      </ul>
+    </div>
+  </figure>
+</section>
+
+<!-- =============================== 03 CODE =============================== -->
+<section class="sec" id="code">
+  <div class="sec-h"><span class="no">03</span><h2>Representative evolved code modifications</h2></div>
+
+  <p class="lead">The promoted commits are ordinary git diffs against SGLang. Every listing below reproduces lines verbatim from promoted commits, labelled with the effect the paper reports for that listing. Where a number comes from several stacked commits, the text beside the listing says so.</p>
+  <p>The agent prompts contain no vendor-specific rules. The same instructions produce cache-hierarchy fixes on AMD MI300A and interconnect and Tensor Core fixes on NVIDIA GH200, because each run's attribution reads the target hardware's own profile and source.</p>
+
+  <figure class="card wide" id="code-card">
+    <div class="mode-bar">
+      <div class="seg" role="tablist" aria-label="Viewer mode" id="code-mode">
+        <button type="button" role="tab" data-mode="vendor" aria-selected="true">Cross-vendor specialization, side by side</button>
+        <button type="button" role="tab" data-mode="cases" aria-selected="false">Stack-wide case studies</button>
+      </div>
+      <div class="seg sm" role="tablist" aria-label="Case study" id="code-case" hidden>
+        <button type="button" role="tab" data-case="objective" aria-selected="true">Objective-driven scheduling</button>
+        <button type="button" role="tab" data-case="cache" aria-selected="false">KV and Mamba cache</button>
+        <button type="button" role="tab" data-case="overlap" aria-selected="false">Collective overlap</button>
+        <button type="button" role="tab" data-case="cross" aria-selected="false">Cross-layer co-evolution</button>
+      </div>
+    </div>
+
+    <div class="diff-grid" data-mode="vendor">
+      <div class="diff-col">
+        <h4 aria-level="3" style="--c:var(--verm)"><i></i>AMD Instinct MI300A (gfx942), ROCm 7.2</h4>
+        <p>Near decode batch size 179, the Gated DeltaNet recurrent kernel streams 64 KB of <code>float32</code> state per request across 48 linear-attention layers. Per-step state traffic exceeds 500 MiB and thrashes MI300A's 256 MB Infinity Cache, evicting model weights even though each state tile is read and written once. A GPU microbenchmark finds a non-monotonic threshold: cache-bypassing loads (<code>.cg</code>) help all medium and large batches, while streaming stores (<code>.cs</code>) cut kernel time from 121 μs to 98 μs at batch 179 but lose below batch 128. Gating the stores on batch size lifts RL throughput from 4,740 to 4,882 tok/s.</p>
+        <div class="diff" data-diff="infinity"></div>
+        <p>Source inspection also finds an upstream cross-vendor bug. <code>_pdl_supported()</code> checks <code>major &gt;= 9</code> before emitting NVIDIA Hopper Programmatic Dependent Launch instructions, but ROCm also reports gfx942 as major 9. Guarding on <code>torch.version.hip</code> unlocks the fused decode kernels and saves 57.8 s of batch completion time.</p>
+        <div class="diff" data-diff="pdl"></div>
+      </div>
+      <div class="diff-col">
+        <h4 aria-level="3" style="--c:var(--teal)"><i></i>NVIDIA Grace Hopper GH200 (SM90), CUDA 13.0</h4>
+        <p>SGLang's two-shot NVLink pull AllReduce is tuned up to 32 MB, yet its constructor clamps the pull buffer to a generic 16 MB cap and hardcodes 64 pull blocks, below GH200's 132 SMs. That forces 20 MB prefill AllReduces back onto slower NCCL collectives. Uncapping only the SM90 four-GPU pull plane adds 121 tok/s on RL (9,684 to 9,804).</p>
+        <div class="diff" data-diff="nvlink"></div>
+        <p>On Coding Turn, eager long-prefix prefills are routed onto FlashInfer's Hopper WGMMA/TMA FlashAttention-3 template while CUDA-graph paths stay on FlashAttention-2; with sync-free host planning stacked on top, turn delay falls from 101.0 s to 75.0 s. On RL, a 13-line fix removes an off-by-one caching trap. When a prompt's length is an exact multiple of the 64-token checkpoint grid, the Mamba snapshot is stored at the prompt end, but prefix matching always leaves one token to recompute, so the snapshot is unreachable for all seven sibling rollouts. Shifting it back one grid step adds 259 tok/s (8,939 to 9,197).</p>
+        <div class="diff" data-diff="fa3"></div>
+      </div>
+    </div>
+
+    <div class="case" data-mode="cases" data-case="objective" hidden>
+      <div class="case-text">
+        <h4 aria-level="3">The same engine diverges by objective</h4>
+        <p>ServeEvolve optimizes each workload's real objective on CPU, so identical engine code evolves into a latency-protective policy for chat and a throughput-maximizing one for RL.</p>
+        <p><strong>Chat goodput.</strong> Bursts of prompts of 45K tokens or more cannot meet the 3.0 s time-to-first-token target once queued, yet stock SGLang keeps prefilling their remaining chunks ahead of freshly arrived short turns. The evolved scheduler adds a single-slot, work-conserving parking bay. If an in-progress chunked request is already past 3.3 s on a token-counted virtual clock and a feasible waiter is queued, the long request is set aside with its KV pages and Mamba slot intact, feasible waiters drain whenever decode slack permits, and the parked request resumes afterwards. Nothing is dropped.</p>
+        <p><strong>RL throughput.</strong> In GRPO rollouts, eight sibling completions share one long prompt and arrive together. Stock longest-prefix-match fails to deduplicate them because SGLang gates in-batch deduplication on <code>r.prefix_len &lt;= 32</code>: once a short system prompt is cached, the check stays off and all eight siblings prefill the same prompt concurrently. A relative uncached-tail check, with the schedule policy switched from <code>fcfs</code> to <code>lpm</code>, lets one leader prefill while seven siblings wait one pass and hit the cache.</p>
+        <ul class="facts">
+          <li><b>0.563 → 0.911</b><span>chat goodput on the best seed (0.904 held-out)</span></li>
+          <li><b>32.9×</b><span>lower held-out p99 time per output token, 3-seed mean (2,618 ms to 79.7 ms)</span></li>
+          <li><b>100%</b><span>of chat requests complete; none dropped or truncated</span></li>
+          <li><b>3,240 → 3,886</b><span>tok/s on RL from this one CPU-screened branch (final 3-seed mean: 5,121)</span></li>
+        </ul>
+      </div>
+      <div class="case-diffs">
+        <div class="diff" data-diff="parking"></div>
+        <div class="diff" data-diff="lpm"></div>
+      </div>
+    </div>
+
+    <div class="case" data-mode="cases" data-case="cache" hidden>
+      <div class="case-text">
+        <h4 aria-level="3">Pricing eviction by what a miss really costs</h4>
+        <p>Multi-turn coding sessions pause for several seconds while external tools run, and concurrent sessions can evict their cache leaves in the meantime. One Coding Turn commit adds two mechanisms, with zero flag edits.</p>
+        <p>First, it stamps the radix leaves of turns that ended in a tool call with a 30-second pinning window, so idle completed sessions are evicted first. Second, it fixes a pricing blind spot in stock TLRU eviction. Recurrent Mamba states are snapshotted only at sparse intervals, so evicting a state-holding leaf forces the next turn to recompute back to the nearest ancestor that still holds a state, not just the leaf's own tokens. The commit prices each leaf by that true recomputation distance.</p>
+        <p>The tool-call signal is causal. The replay harness encrypts each request's post-completion metadata at HTTP ingress and unseals it only when the request finishes and releases its cache slots, so a scheduler cannot peek ahead.</p>
+        <ul class="facts">
+          <li><b>−6.07 s</b><span>mean turn delay on Coding Turn</span></li>
+          <li><b>30 s</b><span>pinning window after a turn that ends in a tool call</span></li>
+          <li><b>3 of 66</b><span>promoted MI300A commits change KV or Mamba cache policy</span></li>
+        </ul>
+      </div>
+      <div class="case-diffs">
+        <div class="diff" data-diff="ttl"></div>
+      </div>
+    </div>
+
+    <div class="case" data-mode="cases" data-case="overlap" hidden>
+      <div class="case-text">
+        <h4 aria-level="3">Overlapping collectives with compute</h4>
+        <p>With four-way tensor parallelism, <code>QuickAllReduce</code> collectives serialize behind attention and feed-forward projections during 16K-token prefills. Token rows are independent across the projection, AllReduce, RMSNorm, and feed-forward chain, so the explorer pipelines two 256-row-aligned token slices across the compute stream and a dedicated communication stream, for cached-prefill batches of 12,288 tokens or more. GPU mini-replays showed two slices beat one or four.</p>
+        <p>Along the way the agent hit a ROCm stream-priority deadlock, documented it in a comment, and resolved it by keeping the default stream priority. The comment is in the diff.</p>
+        <p>A separate nine-line RL commit removes three implicit host-to-GPU stream synchronizations per mixed step, lifting throughput from 4,528 to 4,727 tok/s.</p>
+        <ul class="facts">
+          <li><b>−6.18 s</b><span>Coding Turn delay from the overlap pipeline (+263 lines, zero flag edits)</span></li>
+          <li><b>+198 tok/s</b><span>on RL from removing stream synchronizations (+9 / −3 lines)</span></li>
+          <li><b>+499.9 tok/s</b><span>on RL from splitting about 190 single-token decode tails out of mixed prefill batches</span></li>
+          <li><b>+169.2 tok/s</b><span>on RL from a shard-parallel argmax that replaces a full-logit gather during greedy decoding</span></li>
+        </ul>
+      </div>
+      <div class="case-diffs">
+        <div class="diff" data-diff="overlap"></div>
+        <div class="diff" data-diff="sync"></div>
+      </div>
+    </div>
+
+    <div class="case" data-mode="cases" data-case="cross" hidden>
+      <div class="case-text">
+        <h4 aria-level="3">Scheduler and kernel changes that unlock each other</h4>
+        <p><strong>As a relay across rounds.</strong> On chat, rounds 1 and 2 land faster GEMMs and attention tiles (goodput 0.563 to 0.800) and trigger re-calibration. With dense projections now 2.2× faster, quadratic attention over cached prefixes becomes a major share of prefill time. Round 8 refits the scheduler's cost model with a quadratic cached-context term and jumps to 0.874, before round 9's chunk parking reaches 0.911.</p>
+        <p><strong>Atomically, in one worktree.</strong> On Coding Batch, raising <code>page_size</code> from 1 to 16 alone gains little, because the stock kernel still looks up every token through a one-token index. A single cross-layer branch flips the page size and writes a Split-KV decode kernel that reads one page index per 16 tokens, cutting batch completion time by 170.3 s (2,318 to 2,148 s).</p>
+        <p><strong>Why the horizon is uncapped.</strong> A scheduler or cache policy typically takes 8 to 15 tool calls. A custom Triton kernel or dispatch table takes 30 to 70. In a controlled ablation, capping explorers at 25 turns shifts promotions away from kernels and runtime:</p>
+        <div class="scroll"><table class="tbl-min-sm">
+          <thead><tr><th>12 MI300A runs (opt / held-out)</th><th class="r">Uncapped (default)</th><th class="r">25-turn cap</th></tr></thead>
+          <tbody>
+            <tr><th>Kernel and runtime share of promotions</th><td class="r"><b>80.3%</b> (53/66)</td><td class="r">35.2% (25/71)</td></tr>
+            <tr><th>Promoted commits (source / flag-only)</th><td class="r">66 (58 / 8)</td><td class="r">71 (54 / 17)</td></tr>
+            <tr><th>Evolved source lines</th><td class="r"><b>+9,938</b> / −115</td><td class="r">+5,493 / −162</td></tr>
+            <tr><th>Coding Turn seeds that evolve source</th><td class="r"><b>3 of 3</b></td><td class="r">1 of 3</td></tr>
+            <tr><th>GRPO RL, tok/s</th><td class="r"><b>5,121 / 5,106</b></td><td class="r">4,785 / 4,767</td></tr>
+            <tr><th>Coding Turn delay, s</th><td class="r"><b>175.5 / 133.0</b></td><td class="r">183.3 / 143.8</td></tr>
+            <tr><th>Coding Batch time, s (held-out with fallback)</th><td class="r"><b>1,950 / 2,413</b></td><td class="r">2,079 / 2,479</td></tr>
+            <tr><th>Mooncake Chat goodput</th><td class="r">0.864 / 0.854</td><td class="r"><b>0.892 / 0.893</b></td></tr>
+            <tr><th>Mooncake Chat p99 time to first token, s</th><td class="r"><b>16.0 / 16.0</b></td><td class="r">23.4 / 27.5</td></tr>
+          </tbody>
+        </table></div>
+        <p class="fine">The capped runs score higher on mean chat goodput. The default spends early rounds on prefill kernels and tighter deferral caps, trading 0.028 goodput for a lower tail.</p>
+      </div>
+      <div class="case-diffs">
+        <div class="diff" data-diff="pacer"></div>
+      </div>
+    </div>
+  </figure>
+</section>
+
+<!-- =============================== 04 VERIFICATION =============================== -->
+<section class="sec" id="verification">
+  <div class="sec-h"><span class="no">04</span><h2>Verification funnel, semantic gates, and simulator overfitting</h2></div>
+
+  <p class="lead">Open-ended code synthesis produces plausible patches that hide data races, undeclared flag changes, numerical drift under concurrency, and single-run timing flukes. ServeEvolve orders its checks by GPU cost, so most defective candidates are rejected before a full replay is spent on them.</p>
+  <p>Across 12 MI300A runs and 103 rounds, the planner proposed 358 branches (221 data-plane, 124 control-plane, 13 cross-layer). 227 were filtered before any full GPU replay, 131 were left for GPU verification, and 66 were promoted.</p>
+
+  <figure class="card wide" id="funnel-card">
+    <div class="two">
+      <div>
+        <p class="card-title">Where all 358 explored branches ended up</p>
+        <p class="card-sub">Each branch has exactly one outcome. Select a segment for its breakdown.</p>
+        <dl class="stat-row" style="margin-top:16px">
+          <div><dt>Filtered before full replay</dt><dd>227 <small>63.4%</small></dd></div>
+          <div><dt>Left for GPU verification</dt><dd>131 <small>36.6%</small></dd></div>
+          <div><dt>Promoted</dt><dd>66 <small>18.4%</small></dd></div>
+        </dl>
+        <div id="funnel"></div>
+      </div>
+      <div>
+        <p class="card-title">Where the resources went, per run</p>
+        <p class="card-sub">Mean over 12 MI300A runs taken to 24 h. GPU occupancy is 0% while LLMs reason and while candidates simulate on CPU.</p>
+        <dl class="stat-row" style="margin-top:16px">
+          <div><dt>Active GPU</dt><dd>17.7 <small>node-h</small></dd></div>
+          <div><dt>Wall-clock</dt><dd>23.1 <small>h</small></dd></div>
+          <div><dt>Spend</dt><dd>$413 <small>$404 at default P = 3</small></dd></div>
+        </dl>
+        <div id="resource"></div>
+      </div>
+    </div>
+  </figure>
+
+  <h3>Three semantic gates on one booted server</h3>
+  <p>Before any timed full replay, the already-booted candidate clears three gates on the same server instance, with zero extra restarts. At initialization the baseline engine records greedy trajectories and per-token log-probabilities over representative prompts, multi-turn chains, and long-context inputs. Each regime then has its own calibrated tolerances, tighter on RL, where a one-sided bias would skew importance-sampling ratios.</p>
+
+  <div class="gates wide">
+    <div class="gate">
+      <span class="g-no">(i)</span>
+      <h4>Prefill log-probability parity, isolated and cold-cache</h4>
+      <p>Each reference probe runs alone with the prefix cache flushed. The candidate's per-token log-probabilities are scored along the baseline's fixed trajectories, which catches single-request numerical drift without tripping on benign floating-point tie flips.</p>
+      <p class="catch"><b>In practice:</b> aborted a mis-scaled AllReduce+RMSNorm fusion in 3.7 s, saving about 25 minutes of RL replay.</p>
+    </div>
+    <div class="gate">
+      <span class="g-no">(ii)</span>
+      <h4>Concurrent stress parity</h4>
+      <p>The suite co-schedules workloads that force cache state to be shared and evicted across requests:</p>
+      <ul>
+        <li>parallel multi-turn chains with shared prefixes</li>
+        <li>live greedy bursts that force KV and Mamba eviction churn</li>
+        <li>long-context prefills chunked at 2K to 8K tokens, alongside active decodes</li>
+        <li>a prime batch size (37) to hit unaligned shapes</li>
+      </ul>
+      <p class="catch"><b>In practice:</b> caught cross-request Split-KV merge drift that had passed all 8 of 8 isolated probes.</p>
+    </div>
+    <div class="gate">
+      <span class="g-no">(iii)</span>
+      <h4>Autoregressive decode and zero-restart serving-protocol parity</h4>
+      <p>The first two gates score teacher-forced prefill. This one checks real step-by-step decoding and the serving protocol, still on the same boot:</p>
+      <ul>
+        <li>decode self-consistency and top-1 log-probability gap at unaligned lengths (63, 129, 2,051)</li>
+        <li>streaming output matches non-streaming decode</li>
+        <li>cache commit after a client closes the stream early</li>
+        <li>non-collapsed sampling, end-of-sequence, UTF-8 detokenization, and cache-flush clearance</li>
+      </ul>
+      <p class="catch"><b>Cost:</b> all pre-replay checks take 60.3 s on Coding Turn and 10.3 s on RL.</p>
+    </div>
+  </div>
+  <p class="fine wide">Five tolerances are calibrated per regime: global unsigned mean log-probability drift, worst-token log-probability shift, worst-token probability shift, per-probe unsigned mean drift, and global and per-probe signed drift.</p>
+
+  <details class="fold wide">
+    <summary><span class="fold-k">Table</span><span class="fold-t">Controlled fault injection: 13 of 13 faults blocked, zero escapes</span><span class="fold-open">Show</span><span class="fold-close">Hide</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+    <div class="fold-body">
+      <div class="scroll"><table class="tbl-min-md">
+        <thead><tr><th>Injected fault (4×MI300A)</th><th>Intercepting check</th><th>Measured signal</th></tr></thead>
+        <tbody>
+          <tr class="band"><th colspan="3">Kernel microbenchmark checks during exploration</th></tr>
+          <tr><th>1. Non-deterministic baseline</th><td>Baseline run 1 versus baseline run 2</td><td>max |Δ| = 64.0 (limit 0.74)</td></tr>
+          <tr><th>2. Dead-zero <code>bf16</code> output</th><td>Elementwise unit-in-last-place and L2 error</td><td>relative L2 = 1.0 (limit 0.016)</td></tr>
+          <tr><th>3. Scalar reduction instead of a tensor</th><td>Tensor shape guard</td><td>1 element (minimum 16)</td></tr>
+          <tr class="band"><th colspan="3">Startup runtime audits on the booted engine</th></tr>
+          <tr><th>4. Mamba pool downgraded <code>fp32</code> to <code>bf16</code></th><td>Pool dtype audit</td><td>2 bytes per element, expected 4</td></tr>
+          <tr><th>5. <code>QuickAllReduce</code> quantization <code>INT8</code> to <code>INT4</code></th><td>Collective audit</td><td><code>INT4</code> found, <code>INT8</code> expected</td></tr>
+          <tr><th>6. Lowered <code>QuickAllReduce</code> size threshold</th><td>Collective audit</td><td>4 KB, baseline 16 MB</td></tr>
+          <tr class="band"><th colspan="3">Semantic parity gates and the post-replay check on the live model</th></tr>
+          <tr><th>7. Corrupt decode-only path</th><td>Decode log-probability gap</td><td>gap 9.70 at length 63</td></tr>
+          <tr><th>8. Stream-only corruption</th><td>Stream versus decode match</td><td>gap 9.83</td></tr>
+          <tr><th>9. Systematic RL drift</th><td>Signed drift bound</td><td>0.0147 (limit 0.0045)</td></tr>
+          <tr><th>10. Single-token probability collapse</th><td>Worst-token probability shift</td><td>0.393 (limit 0.150)</td></tr>
+          <tr><th>11. Dropped detokenizer text</th><td>End-of-sequence and UTF-8 text probe</td><td>empty text versus baseline</td></tr>
+          <tr><th>12. No-op cache flush</th><td>Cache-flush probe</td><td>64 cached tokens, expected 0</td></tr>
+          <tr><th>13. Cache corruption after load</th><td>Post-replay live-cache check</td><td>0.197 (limit 0.180)</td></tr>
+        </tbody>
+      </table></div>
+      <p class="fine">Clean servers and legal cache-strategy edits pass every check with zero false positives. Legitimate 1-unit-in-last-place <code>fp8</code> rounding also passes the microbenchmark.</p>
+    </div>
+  </details>
+
+  <h3>Four catches, traced end to end</h3>
+  <p>Each case below is a real rejected candidate from the MI300A runs, followed through the tier that stopped it.</p>
+
+  <figure class="card wide" id="life-card">
+    <div class="seg" role="tablist" aria-label="Case" id="life-tabs">
+      <button type="button" role="tab" data-life="1" aria-selected="true">1. Review drives a redesign</button>
+      <button type="button" role="tab" data-life="2" aria-selected="false">2. Multi-chiplet race</button>
+      <button type="button" role="tab" data-life="3" aria-selected="false">3. Isolated vs. concurrent parity</button>
+      <button type="button" role="tab" data-life="4" aria-selected="false">4. Noise spikes and stalls</button>
+    </div>
+
+    <div class="life" data-life="1">
+      <h4>Static review catches turn into a cleaner design</h4>
+      <p>Mooncake Chat, rounds 3 to 5. Two rejections at zero GPU cost are written to the ledger, and the next explorer reads them.</p>
+      <ol class="steps">
+        <li><span class="s-k">Round 3, Static AST check</span><span class="tag bad s-v">Rejected at 0 GPU-s</span><br>A branch with a simulated gain of +0.077 adds a runtime <code>os.environ.get(...)</code> lookup inside <code>scheduler.py</code>.</li>
+        <li><span class="s-k">Round 4, no-shell diff review</span><span class="tag bad s-v">Rejected at 0 GPU-s</span><br>A follow-up (+0.173 simulated) bundles an undeclared 8× jump in <code>chunked_prefill_size</code>, relaxes scheduler invariant checks to hide parked requests, and calls per-rank <code>time.monotonic()</code> in batch selection, which can diverge across the four tensor-parallel workers and deadlock collectives.</li>
+        <li><span class="s-k">Round 5, redesign</span><span class="tag ok s-v">Promoted, 0.800 → 0.815</span><br>With the critique in the ledger, the explorer replaces wall-clock calls with a deterministic token-counted virtual clock, identical on every rank.</li>
+        <li><span class="s-k">Round 9</span><span class="tag ok s-v">Promoted, 0.911</span><br>Parking is added back on top, this time with the invariants verified.</li>
+      </ol>
+    </div>
+    <div class="life" data-life="2" hidden>
+      <h4>A race that microbenchmarks cannot see</h4>
+      <p>Coding Batch. The reviewer has no shell and no speedup numbers to rationalize; it reads the diff against the hardware's memory model.</p>
+      <ol class="steps">
+        <li><span class="s-k">Explorer</span><span class="tag mut s-v">Fast in microbenchmarks</span><br>A custom Split-K Triton GEMM accumulates partial tiles across workgroups with <code>tl.atomic_add(..., sem="relaxed", scope="gpu")</code>, gated only by a workgroup-local barrier.</li>
+        <li><span class="s-k">The hazard</span><span class="tag mut s-v">Silent corruption under load</span><br>Each MI300A splits its compute units across four dies with private L2 caches. Under relaxed atomics, the completion counter can become visible to the reducing die before the other dies' partial stores reach shared memory.</li>
+        <li><span class="s-k">No-shell diff review</span><span class="tag bad s-v">Rejected at 0 GPU-s</span><br>The reviewer identifies the missing acquire and release memory ordering across dies and blocks the patch.</li>
+        <li><span class="s-k">Same tier, Chat round 1</span><span class="tag bad s-v">Rejected at 0 GPU-s</span><br>It also blocks an undeclared RMSNorm swap that mixed <code>bfloat16</code> weights in prefill with <code>float32</code> in decode.</li>
+      </ol>
+    </div>
+    <div class="life" data-life="3" hidden>
+      <h4>What one request cannot reveal, many requests can</h4>
+      <p>RL and Coding Batch. One fusion edit fails immediately in isolation. Another passes every isolated probe and fails only when requests share cache state.</p>
+      <ol class="steps">
+        <li><span class="s-k">RL round 1, candidate</span><span class="tag mut s-v">Cleared static review</span><br>A custom four-way AllReduce+RMSNorm fusion mis-scales the model's unit-offset RMSNorm weights on hardware.</li>
+        <li><span class="s-k">Gate (i), isolated cold cache</span><span class="tag bad s-v">Aborted in 3.7 s</span><br>Mean log-probability drift 0.0371 against a bound of 0.0319; worst token 1.666 against 1.061. About 25 minutes of RL replay saved.</li>
+        <li><span class="s-k">Coding Batch seed 0, round 5</span><span class="tag ok s-v">Passed 8 of 8 isolated probes</span><br>Stacking the fused AllReduce+RMSNorm with a Split-KV cached-prefill merge kernel drifts only 0.0184 (bound 0.0336) when each request runs alone.</li>
+        <li><span class="s-k">Gate (ii), concurrent stress</span><span class="tag bad s-v">Failed, reverted to 1.0×</span><br>Under parallel bursts, eviction churn, and chunked prefills, the drift rises to 0.0417 and the worst probability shift to 0.175. The seed falls back to <em>Best swept</em> on the held-out split.</li>
+      </ol>
+    </div>
+    <div class="life" data-life="4" hidden>
+      <h4>The confirmation run earns its cost</h4>
+      <p>A single replay is vulnerable to transient jitter and intermittent deadlocks. Each of these candidates looked like a clear win after one run.</p>
+      <ol class="steps">
+        <li><span class="s-k">Coding Turn round 5</span><span class="tag bad s-v">Rejected on run 2</span><br>Routing 4 to 16 MiB eager AllReduces to AMD's RCCL measures +3.57σ on run 1 (169.8 to 167.5 s), then reverses to 173.0 s (−4.73σ).</li>
+        <li><span class="s-k">Mooncake Chat round 7</span><span class="tag bad s-v">Rejected on run 2</span><br>+2.11σ on run 1, −0.96σ on run 2.</li>
+        <li><span class="s-k">RL rounds 4 and 10</span><span class="tag bad s-v">Stalled on run 2</span><br>Two flag-only reconfigurations on top of promoted kernel commits score +4.24σ and +7.29σ on run 1, then suffer silent multi-rank stalls of 2.0 to 5.2 s.</li>
+        <li><span class="s-k">Why it matters</span><span class="tag mut s-v">Held-out stability</span><br>The same kind of stall appears as held-out RL hangs in the single-round <em>SA+SE</em> and <em>Bo4+SE</em> baselines, which do not accumulate this evidence across rounds.</li>
+      </ol>
+    </div>
+  </figure>
+
+  <h3>What happens without hardware gating</h3>
+  <p><em>Engram</em> runs multi-generation search inside the same initially calibrated simulator, with no hardware verification and no re-calibration. Across all 12 runs it inflates <code>chunked_prefill_size</code> to between 32,768 and 524,288 tokens (4× to 32× the baseline) and sets extreme deferral intervals. In simulation, giant uncalibrated chunks appear to amortize per-step overhead, projecting a <strong>1.43×</strong> geomean gain. On real GPUs, <strong>8 of 12</strong> runs run out of memory, stall, or crash. With failed runs reverted to <em>Best swept</em>, the result is <strong>0.98×</strong>.</p>
+  <div class="scroll wide"><table class="tbl-min-md">
+    <thead><tr><th>Task (3 seeds each)</th><th class="r"><em>Best swept</em></th><th class="r">Best in simulation</th><th class="r">Measured on GPUs</th><th>What failed on hardware</th></tr></thead>
+    <tbody>
+      <tr><th>Mooncake Chat <small>goodput, higher is better</small></th><td class="r">0.563</td><td class="r">0.986</td><td class="r">0.547 <span class="sd">(1 of 3 valid)</span></td><td class="wrap">2 of 3 seeds run out of memory at startup, short by 84 GB</td></tr>
+      <tr><th>GRPO RL <small>tok/s, higher is better</small></th><td class="r">3,240</td><td class="r">4,942</td><td class="r"><span class="tag bad">0 of 3 valid</span></td><td class="wrap">3 of 3 seeds hit multi-second GPU stalls</td></tr>
+      <tr><th>Coding Turn <small>seconds, lower is better</small></th><td class="r">197.1</td><td class="r">150.9</td><td class="r"><span class="tag bad">0 of 3 valid</span></td><td class="wrap">3 of 3 servers crash during parity probes</td></tr>
+      <tr><th>Coding Batch <small>seconds, lower is better</small></th><td class="r">2,394</td><td class="r">1,986</td><td class="r">2,632 <span class="sd">± 535</span></td><td class="wrap">Seed 1 regresses by 35.7% (3,248 s)</td></tr>
+    </tbody>
+  </table></div>
+  <p>When a ServeEvolve explorer proposes a similarly extreme pool shift, with 84.0% of simulated batches outside the calibrated domain and a simulated gain of +202.4 tok/s, one hardware replay falsifies it (+1.7 tok/s measured). The discrepancy goes into the ledger, and later rounds stay anchored to hardware.</p>
+</section>
+
+<!-- =============================== 05 ECONOMICS =============================== -->
+<section class="sec" id="economics">
+  <div class="sec-h"><span class="no">05</span><h2>Stopping patience, fleet payback, and adaptation under live drift</h2></div>
+
+  <p class="lead">Search spend is a one-time cost. Three questions decide whether it is worth paying: when to stop, how fast a fleet earns it back, and what happens when the workload changes afterwards.</p>
+  <p>Patience <em>P</em> is the number of hardware-verified rounds the controller looks back over; it stops when their cumulative verified gain falls below 1.5σ<sub>task</sub>. All 12 MI300A runs were taken to 24 hours, so each stopping rule slices the same trajectories and the comparison is exact.</p>
+
+  <figure class="card wide" id="pat-card">
+    <div class="card-top">
+      <div>
+        <p class="card-title">Quality versus cost across stopping patience</p>
+        <p class="card-sub">Geomean over four MI300A tasks, incremental spend above <em>Best swept</em>. Whiskers on <em>Bo4+SE</em> are ±1 SD across runs.</p>
+      </div>
+      <div class="seg sm" role="group" aria-label="Horizontal axis" id="pat-x">
+        <button type="button" data-x="usd" aria-pressed="true">Cost ($)</button>
+        <button type="button" data-x="wall" aria-pressed="false">Wall-clock (h)</button>
+      </div>
+    </div>
+    <div class="calc">
+      <div>
+        <span class="ctl-label">Stopping rule</span>
+        <div class="seg sm" role="group" aria-label="Stopping patience" id="pat-seg" style="margin-top:8px">
+          <button type="button" data-p="0" aria-pressed="false">P=1</button>
+          <button type="button" data-p="1" aria-pressed="false">P=2</button>
+          <button type="button" data-p="2" aria-pressed="true">P=3 (Default)</button>
+          <button type="button" data-p="3" aria-pressed="false">P=4</button>
+          <button type="button" data-p="4" aria-pressed="false">24h</button>
+        </div>
+        <dl class="readout" id="pat-read"></dl>
+      </div>
+      <div class="plot" id="pat-plot"></div>
+    </div>
+  </figure>
+
+  <h3>How fast a fleet repays the search</h3>
+  <p>For throughput-bound deployments, staging evolution is an investment amortized across every node that runs the promoted commit. A fleet of <em>N</em> nodes with verified speedup <em>S</em> saves (<em>S</em> − 1) × <em>N</em> node-hours of capacity per hour of serving, so the search cost <em>H</em><sub>cost</sub> is repaid after <em>H</em><sub>cost</sub> / (<em>N</em> (<em>S</em> − 1)) hours.</p>
+
+  <figure class="card wide" id="fleet-card">
+    <div class="card-top">
+      <div>
+        <p class="card-title">Break-even serving time versus fleet size</p>
+        <p class="card-sub">Each node is one 4×MI300A server. Search spend is the per-task mean at the default <em>P</em> = 3, with speedups from five clean replays.</p>
+      </div>
+      <div class="seg sm" role="group" aria-label="Workload" id="fleet-task">
+        <button type="button" data-task="rl" aria-pressed="true">GRPO RL: 1.580×</button>
+        <button type="button" data-task="batch" aria-pressed="false">Coding Batch: 1.228×</button>
+      </div>
+    </div>
+    <div class="calc">
+      <div>
+        <label class="slider" for="fleet-n">
+          <span class="slider-top"><span class="ctl-label">Fleet size N</span><output id="fleet-out" for="fleet-n">8 <small>nodes / 32 GPUs</small></output></span>
+          <input type="range" id="fleet-n" min="1" max="64" step="1" value="8" aria-describedby="fleet-read">
+          <span class="ticks" aria-hidden="true"><span>1</span><span>16</span><span>32</span><span>48</span><span>64</span></span>
+        </label>
+        <dl class="readout" id="fleet-read"></dl>
+        <p class="formula"><em>D</em><sub>break</sub>(<em>N</em>) = <em>H</em><sub>cost</sub> / (<em>N</em> (<em>S</em> − 1))</p>
+      </div>
+      <div class="plot" id="fleet-plot"></div>
+    </div>
+  </figure>
+
+  <h3>Generalization and drift</h3>
+  <p>A commit evolved for one traffic level has to survive another, and when the workload or the latency target shifts for good, the system has to adapt without paying for a full search again. A warm restart inherits the earlier commits and the ledger. It first benchmarks the active commit against stock code with the earlier swept flags on the drifted task, and branches from whichever scores higher.</p>
+
+  <figure class="card wide" id="drift-card">
+    <div class="seg" role="tablist" aria-label="Drift and transfer view" id="drift-tabs">
+      <button type="button" role="tab" data-drift="load" aria-selected="true">(a) Held-out load envelope</button>
+      <button type="button" role="tab" data-drift="slo" aria-selected="false">(b) Warm start: tightened SLO</button>
+      <button type="button" role="tab" data-drift="surge" aria-selected="false">(c) Warm start: 2× traffic surge</button>
+      <button type="button" role="tab" data-drift="transfer" aria-selected="false">(d) 4×4 cross-task transfer</button>
+    </div>
+    <div class="calc rev">
+      <div>
+        <div class="plot" id="drift-plot"></div>
+        <ul class="legend" id="drift-legend"></ul>
+      </div>
+      <div class="note-col">
+        <div data-drift="load">
+          <h4>Frozen commits across 0.7× to 1.3× load</h4>
+          <p>Commits evolved at the nominal arrival rate are replayed, unchanged, on held-out traces at five arrival rates. Static <em>Best swept</em> flags degrade sharply once queues saturate. The ServeEvolve commits keep latency slack: at 1.3× load they are <strong>2.60×</strong> ahead of <em>Best swept</em> at that same load.</p>
+          <p>Scores are the geomean of Chat, Coding Turn, and Coding Batch, normalized to <em>Best swept</em> at 1.0× load (median seed, three held-out replays). The drift monitor flags sustained surges of 1.15× or more.</p>
+        </div>
+        <div data-drift="slo" hidden>
+          <h4>The latency target tightens</h4>
+          <p>The chat SLO moves from 3,000 / 60 ms to 2,000 / 30 ms (first token / per output token). <em>Best swept</em> and a fresh offline re-sweep costing $331 both land near 0.30 goodput. The warm start begins at 0.615 before any re-evolution and recovers to <strong>0.784</strong>.</p>
+          <p>Stopping at <em>P</em><sub>drift</sub> = 1 reaches 86% of the 24 h gain in 5.8 h for $92, which is 76% less spend.</p>
+          <dl class="readout" id="slo-read"></dl>
+        </div>
+        <div data-drift="surge" hidden>
+          <h4>Traffic doubles</h4>
+          <p>At 2× the arrival rate, <em>Default</em> and <em>Best swept</em> collapse to 0.017 goodput or less. The warm start retains 0.555 before any re-evolution and climbs to <strong>0.843</strong>: 63× the earlier swept flags, and 98% of the nominal-load goodput at double the load.</p>
+          <p>Stopping at <em>P</em><sub>drift</sub> = 1 reaches 95% of the 24 h gain in 8.1 h for $148, which is 67% less spend.</p>
+          <dl class="readout" id="surge-read"></dl>
+        </div>
+        <div data-drift="transfer" hidden>
+          <h4>Shared kernels transfer; regime policies do not</h4>
+          <p>Rows are the task a commit was evolved on. Columns are the held-out task it is replayed on. Chat, Turn, and Batch commits transfer to each other across all six pairs (1.12× to 1.40×) through shared GEMM, Split-KV attention, and AllReduce kernels.</p>
+          <p>RL commits pack dense, unpaced batches. They score 0.18× on chat and time out (over 3,600 s) on both coding tasks. In the other direction, commits evolved for the interactive tasks run below <em>Best swept</em> on RL (0.42× to 0.83×).</p>
+          <p class="fine" id="transfer-read">Select a cell for its value.</p>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <p class="fine">Scope. All runs serve <code>Qwen3.8-27B</code> with four-way tensor parallelism on a single node, using SGLang v0.5.23 and <code>claude-opus-5-5</code> as the coding model. Replay noise bounds the smallest gain a single round can verify. Extending ServeEvolve to sparse mixture-of-experts routing and multi-node disaggregated serving is future work.</p>
+</section>
+
+<!-- =============================== 06 BIBTEX =============================== -->
+<section class="sec" id="bibtex">
+  <div class="sec-h"><span class="no">06</span><h2>BibTeX</h2></div>
+  <div class="bib wide">
+    <button class="copy" type="button" id="bib-copy" aria-live="polite"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="9.5" height="9.5" rx="1.5"/><path d="M4.5 12.5h-1v-9h9v1"/></svg><span>Copy</span></button>
+    <pre id="bib-text">@article{chi2026serveevolve,
+  title   = {ServeEvolve: An Autonomous Self-Improving LLM Serving System},
+  author  = {Chi, Banghao and Alameh, Roy and Aenlle, Miguel and Lian, Xinyu and Yu, Jiahuan and Zhang, Minjia},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+  </div>
+</section>
+
+<div class="foot-rule" aria-hidden="true"></div>
+<footer class="foot">
+  <a class="foot-lab" href="https://supercomputing-system-ai-lab.github.io/" target="_blank" rel="noopener"><img src="assets/img/ssail_logo.svg" alt="" width="28" height="28"><span><b>Supercomputing System and AI Lab (SSAIL)</b>University of Illinois Urbana-Champaign</span></a>
+  <span><a href="https://supercomputing-system-ai-lab.github.io/" target="_blank" rel="noopener">supercomputing-system-ai-lab.github.io</a></span>
+  <span><a href="ServeEvolve.pdf">Paper (PDF)</a> / <a href="#top">Back to top</a></span>
+</footer>
+
+</div>
+</main>
+</body>
+</html>
