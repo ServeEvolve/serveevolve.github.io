@@ -230,20 +230,37 @@
   /* ---------- theme ---------- */
   function initTheme() {
     const root = document.documentElement, btn = $(".theme-btn");
+    const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
     const sync = () => btn.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
     const saved = () => { try { return localStorage.getItem("se-theme"); } catch (e) { return null; } };
-    /* .theming holds the controls' colour transitions off for the switch, so no control is drawn half-way between the two themes */
-    const set = theme => {
+    let fadeTimer = 0;
+    const applyInstant = theme => {
       root.classList.add("theming");
       root.dataset.theme = theme;
       sync();
       requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theming")));
     };
+    const set = (theme, animate) => {
+      if (root.dataset.theme === theme) return;
+      if (!animate || reduced()) { applyInstant(theme); return; }
+      if (typeof document.startViewTransition === "function") {
+        const vt = document.startViewTransition(() => applyInstant(theme));
+        if (vt && vt.ready) vt.ready.catch(() => {});
+        if (vt && vt.finished) vt.finished.catch(() => {});
+        return;
+      }
+      clearTimeout(fadeTimer);
+      root.classList.add("theme-fade");
+      root.dataset.theme = theme;
+      sync();
+      fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 350);
+    };
     btn.addEventListener("click", () => {
-      set(root.dataset.theme === "dark" ? "light" : "dark");
-      try { localStorage.setItem("se-theme", root.dataset.theme); } catch (e) { /* storage blocked: the choice lasts for this page view */ }
+      const next = root.dataset.theme === "dark" ? "light" : "dark";
+      set(next, true);
+      try { localStorage.setItem("se-theme", next); } catch (e) { /* storage blocked: the choice lasts for this page view */ }
     });
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => { if (!saved()) set(e.matches ? "dark" : "light"); });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => { if (!saved()) set(e.matches ? "dark" : "light", true); });
     sync();
   }
 

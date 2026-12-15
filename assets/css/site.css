@@ -135,9 +135,10 @@ em.sys { font-style: italic; }
 .topnav .tn-paper svg { width: 15px; height: 15px; }
 .theme-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--rule-2); border-radius: 50%; background: transparent; color: var(--ink-2); cursor: pointer; flex: none; }
 .theme-btn:hover { color: var(--ink); border-color: var(--ink); }
-.theme-btn svg { width: 17px; height: 17px; }
-.theme-btn .ti-sun, .theme-btn[aria-pressed="true"] .ti-moon { display: none; }
-.theme-btn[aria-pressed="true"] .ti-sun { display: block; }
+.theme-btn svg { grid-area: 1 / 1; width: 17px; height: 17px; }
+.theme-btn .ti-sun { opacity: 0; transform: rotate(-40deg) scale(.75); }
+.theme-btn[aria-pressed="true"] .ti-moon { opacity: 0; transform: rotate(40deg) scale(.75); }
+.theme-btn[aria-pressed="true"] .ti-sun { opacity: 1; transform: none; }
 
 /* ---------- floating contents ---------- */
 /* The button and the panel share one grid cell, so one can fade and scale into the other. The cell is as large as the panel even while
@@ -657,7 +658,20 @@ code, .mono, .dl, .bib pre, .emails { font-variant-ligatures: none; font-feature
   92% { transform: translateX(273px); fill: var(--teal); opacity: 1; }
   100% { transform: translateX(273px); fill: var(--teal); opacity: 0; }
 }
+@keyframes theme-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
+  /* full-page compositor cross-fade for theme switches (View Transitions API), with CSS property fallback */
+  ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+  ::view-transition-old(root) { animation: none; z-index: 1; }
+  ::view-transition-new(root) { animation: theme-fade .32s cubic-bezier(.22, 1, .36, 1) both; z-index: 2; }
+  .theme-btn { transition: color .2s ease, border-color .2s ease, background-color .2s ease; }
+  .theme-btn svg { transition: opacity .3s ease, transform .34s cubic-bezier(.22, 1, .36, 1); }
+  .theme-fade, .theme-fade body, .theme-fade .brandbar, .theme-fade .card, .theme-fade .fold,
+  .theme-fade .toc-btn, .theme-fade .toc-panel, .theme-fade .bib, .theme-fade .dl, .theme-fade .df,
+  .theme-fade .diff, .theme-fade .diff-head, .theme-fade .formula, .theme-fade .dg *, .theme-fade table,
+  .theme-fade th, .theme-fade td, .theme-fade code {
+    transition: background-color .32s cubic-bezier(.22, 1, .36, 1), color .32s cubic-bezier(.22, 1, .36, 1), border-color .32s cubic-bezier(.22, 1, .36, 1), fill .32s cubic-bezier(.22, 1, .36, 1), stroke .32s cubic-bezier(.22, 1, .36, 1), box-shadow .32s cubic-bezier(.22, 1, .36, 1);
+  }
   /* controls */
   .seg button, .stages button, .stages .st-k { transition: color .1s ease, background-color .2s ease; }
   /* the label the block is sliding to turns light as the block lands, not before */
