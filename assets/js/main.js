@@ -66,6 +66,13 @@
     return `M${x0},${y}H${x1 - d * r}Q${x1},${y} ${x1},${y + r}V${y + hh - r}Q${x1},${y + hh} ${x1 - d * r},${y + hh}H${x0}Z`;
   }
 
+  /* a bar that grows out of its baseline x0 when its chart is redrawn with an entrance; from is the length it had before, as a fraction of the new one */
+  function bar(x0, x1, y, hh, r, from) {
+    return s("path", { d: hbar(x0, x1, y, hh, r), class: "bar", style: `transform-origin:${x0}px ${y}px` + (from ? `;--from:${from.toFixed(3)}` : "") });
+  }
+  /* width of a numeric label before it is laid out, to size the pill behind it; digits are tabular, so a per-character estimate is close */
+  const textW = (t, px) => [...t].reduce((n, ch) => n + (".,".includes(ch) ? 0.3 : "†‡*".includes(ch) ? 0.5 : 0.64), 0) * px;
+
   const SHAPES = {
     tri: [[0, -1.2], [1.1, 0.85], [-1.1, 0.85]],
     inv: [[0, 1.2], [1.1, -0.85], [-1.1, -0.85]],
@@ -131,11 +138,14 @@
   const tipNote = text => h("p", null, text);
 
   /* ---------- chart hosts: redraw when the available width changes ---------- */
+  /* A redraw that follows a control passes the entrance the new drawing plays: "anim" grows bars from their baseline and draws curves in,
+     "relabel" fades the value labels, "pick" marks the newly selected point. A redraw after a resize passes none. */
   function chart(host, draw) {
-    const c = { w: 0, redraw() {
+    const c = { w: 0, redraw(entrance) {
       c.w = Math.round(host.clientWidth);
       if (!c.w) return;
       const el = draw(c.w);
+      if (entrance) el.classList.add(entrance);
       if (el !== host.firstElementChild) host.replaceChildren(el);   /* a view that hands back its existing node keeps focus and selection */
       host.parentElement.classList.toggle("scrolls", host.scrollWidth > host.clientWidth + 1);
     } };
@@ -155,12 +165,36 @@
   }
   function svgX(svg, evt, W) { const b = svg.getBoundingClientRect(); return (evt.clientX - b.left) * W / b.width; }
 
+  /* The selected state of a segmented control is one block that slides between its buttons. It follows the aria state, whoever sets it,
+     and is re-measured without motion whenever the control is laid out again. */
+  function thumb(box) {
+    const place = slide => {
+      const b = $('[aria-selected="true"], [aria-pressed="true"]', box);
+      if (!b || !b.offsetWidth) return;
+      box.classList.toggle("slide", slide);
+      /* The block takes the button's unrounded layout box, so both land on the same device pixels (offsetWidth and its kin round each value
+         on its own and can put the block's edge one pixel past the button's). The scroll terms: a narrow control can scroll a pixel inside its clip. */
+      const r = b.getBoundingClientRect(), o = box.getBoundingClientRect();
+      [["x", r.left - o.left - box.clientLeft + box.scrollLeft], ["y", r.top - o.top - box.clientTop + box.scrollTop], ["w", r.width], ["h", r.height]].forEach(([k, v]) => box.style.setProperty("--t" + k, v + "px"));
+      box.classList.add("thumb");
+    };
+    new MutationObserver(() => place(true)).observe(box, { subtree: true, attributes: true, attributeFilter: ["aria-selected", "aria-pressed"] });
+    /* the buttons' border boxes too: at the narrow breakpoint they gain a border while the control keeps its size */
+    const ro = new ResizeObserver(() => place(false));
+    [box, ...$$("button", box)].forEach(el => ro.observe(el, { box: "border-box" }));
+  }
+  /* show the panels that match and hide the rest; a panel that becomes visible plays its entrance */
+  function reveal(panels, match) {
+    panels.forEach(p => { const on = match(p); if (on && p.hidden) p.classList.add("enter"); p.hidden = !on; });
+  }
+
   /* segmented controls: static ones in the HTML are wired, dynamic ones are built */
   function wire(box, key, onPick) {
     const btns = $$("button", box), tabs = box.getAttribute("role") === "tablist", attr = tabs ? "aria-selected" : "aria-pressed";
+    thumb(box);
     const set = v => btns.forEach(b => b.setAttribute(attr, String(b.dataset[key] === v)));
     btns.forEach((b, i) => {
-      b.addEventListener("click", () => { set(b.dataset[key]); onPick(b.dataset[key]); });
+      b.addEventListener("click", () => { if (b.getAttribute(attr) === "true") return; set(b.dataset[key]); onPick(b.dataset[key]); });
       if (tabs) b.addEventListener("keydown", e => {
         const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
         if (!step) return;
@@ -175,15 +209,17 @@
     const box = h("div", { class: "seg sm", role: "group", "aria-label": label });
     items.forEach(it => {
       const b = h("button", { type: "button", "aria-pressed": String(it.id === cur), disabled: it.disabled ? "" : null, title: it.title }, it.label);
-      b.addEventListener("click", () => { $$("button", box).forEach(o => o.setAttribute("aria-pressed", String(o === b))); onPick(it.id); });
+      b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") === "true") return; $$("button", box).forEach(o => o.setAttribute("aria-pressed", String(o === b))); onPick(it.id); });
       box.append(b);
     });
+    thumb(box);
     return box;
   }
   function swatch(cls, o) {
     const g = s("svg", { viewBox: "0 0 30 12", class: cls, "aria-hidden": "true" });
     if (o.band) g.append(s("rect", { x: 0, y: 1, width: 30, height: 10, class: "band" }));
     if (o.ref) g.append(s("line", { x1: 0, x2: 30, y1: 6, y2: 6, class: "ref-line", "stroke-dasharray": o.dash }));
+    else if (o.base) g.append(s("line", { x1: 0, x2: 30, y1: 6, y2: 6, class: "base-line" }));
     else if (o.line !== false) g.append(s("line", { x1: 0, x2: 30, y1: 6, y2: 6, class: "ser" + (o.thin ? " thin" : ""), "stroke-dasharray": o.dash }));
     if (o.whisk) g.append(whisker("x", 5, 25, 6));
     if (o.shape) g.append(mk(o.shape, 15, 6, o.shape === "star" ? 3.4 : 4, o.open ? "open" : ""));
@@ -196,14 +232,18 @@
     const root = document.documentElement, btn = $(".theme-btn");
     const sync = () => btn.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
     const saved = () => { try { return localStorage.getItem("se-theme"); } catch (e) { return null; } };
-    btn.addEventListener("click", () => {
-      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-      try { localStorage.setItem("se-theme", root.dataset.theme); } catch (e) { /* storage blocked: the choice lasts for this page view */ }
+    /* .theming holds the controls' colour transitions off for the switch, so no control is drawn half-way between the two themes */
+    const set = theme => {
+      root.classList.add("theming");
+      root.dataset.theme = theme;
       sync();
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theming")));
+    };
+    btn.addEventListener("click", () => {
+      set(root.dataset.theme === "dark" ? "light" : "dark");
+      try { localStorage.setItem("se-theme", root.dataset.theme); } catch (e) { /* storage blocked: the choice lasts for this page view */ }
     });
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
-      if (!saved()) { root.dataset.theme = e.matches ? "dark" : "light"; sync(); }
-    });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => { if (!saved()) set(e.matches ? "dark" : "light"); });
     sync();
   }
 
@@ -254,7 +294,8 @@
     { title: "Stock, swept, and human-expert baselines", rows: ["def", "swept", "cont", "aut"] },
     { title: "Evolution on ServeEvolve's screening and verification stack (+SE)", rows: ["sa", "se"] }
   ];
-  const res = { hw: "mi300a", view: "e2e", split: 0, labels: "x", traj: "geo", sim: false, off: new Set() };
+  /* lens: the pixel length of each bar in the last end-to-end drawing, so a redraw can start its bars from there */
+  const res = { hw: "mi300a", view: "e2e", split: 0, labels: "x", traj: "geo", sim: false, off: new Set(), lens: new Map() };
   let resChart;
 
   /* normalised score of one table cell: per-seed scores where the paper's data has them, else the ratio of table means */
@@ -291,54 +332,77 @@
   function drawE2E(w) {
     const plot = $("#res-plot"), gh = res.hw === "gh200", split = gh ? 0 : res.split;
     const cols = gh ? ["rl", "turn", "geo"] : ["chat", "rl", "turn", "batch", "geo"];
-    const groups = gh ? GH_GROUPS : SE.mi300a.groups;
-    const cell = gh ? ghCell : (sys, col) => miCell(sys, col, split);
-    const W = Math.max(w, gh ? 640 : 850), L = 122, pitch = (W - L) / cols.length, cw = pitch - 40, D0 = 0.5, D1 = 2;
-    const HEAD = 62, BAND = 25, ROW = 27;
-    const H = HEAD + groups.length * BAND + groups.reduce((n, g) => n + g.rows.length, 0) * ROW + 30;
+    const groups = gh ? GH_GROUPS : SE.mi300a.groups, systems = groups.flatMap(g => g.rows);
+    const cell = (sys, col, sp) => gh ? ghCell(sys, col) : miCell(sys, col, sp);
+    /* Every column has the same pixels per unit of speedup, so bar lengths compare across tasks, and each column is only as wide as its
+       own largest value plus whisker needs. The widths cover both splits, so the split toggle moves the bars and not the axes.
+       The axis starts at D0, below every value but one; that bar is cut with a break mark. LBL is the room kept for the label after the longest bar. */
+    const D0 = 0.75, PADL = 6, LBL = 58, W = Math.max(w, gh ? 640 : 850), L = 122;
+    const hi = cols.map(col => Math.max(...systems.flatMap(sys => (gh ? [0] : [0, 1]).map(sp => { const c = cell(sys, col, sp); return c ? c.x + (c.sd || 0) : 1; }))));
+    const u = (W - L - cols.length * (PADL + LBL)) / hi.reduce((n, v) => n + v - D0, 0);
+    const left = [];
+    hi.reduce((x, v, j) => { left[j] = r1(x); return x + PADL + (v - D0) * u + LBL; }, L);
+    const X = (j, v) => r1(left[j] + PADL + (v - D0) * u);
+    const HEAD = 62, BAND = 26, ROW = 30;
+    const H = HEAD + groups.length * BAND + systems.length * ROW + 30;
     const svg = svgRoot(W, H, w, "Speedup over Best swept by system and task. The same numbers are in the table below.");
     const gBack = s("g"), gGrid = s("g"), gBand = s("g"), gMarks = s("g"), gHit = s("g");
     svg.append(gBack, gGrid, gBand, gMarks, gHit);
-    const colX = j => { const x0 = L + j * pitch + 6; return lin(D0, D1, x0, x0 + cw); };
 
+    const gridStep = 0.1 * u >= 22 ? 0.1 : 0.2, labelStep = [0.1, 0.2].find(st => st * u >= 30) || 0.4;
     cols.forEach((col, j) => {
-      const X = colX(j), t = SE.tasks[col], x0 = X(D0);
+      const t = SE.tasks[col], x0 = X(j, D0);
       const base = !t ? null : gh ? SE.gh200.rows.swept[col][0] : SE.mi300a.rows.swept[col][split][0];
+      /* ticks are counted from 1.0× in both directions; a round value just past the largest whisker still gets its line */
+      const from1 = step => ticks((D0 - 1) / step, (hi[j] + 0.05 - 1) / step, 1).map(k => +(1 + k * step).toFixed(2));
       gGrid.append(s("text", { x: x0, y: 15, class: "lbl-b" }, t ? t.name : "Geomean"));
       gGrid.append(s("text", { x: x0, y: 32, class: "ax-t" }, t ? `${t.unit} ${t.up ? "↑" : "↓"}` : gh ? "RL and Turn ↑" : "four tasks ↑"));
       gGrid.append(s("text", { x: x0, y: 48, class: "ax-t" }, t ? `Best swept ${fnum(base, t.dp)}` : "Best swept 1.000"));
-      [0.5, 1.5, 2].forEach(v => gGrid.append(s("line", { x1: X(v), x2: X(v), y1: HEAD, y2: H - 27, class: "ax-grid" })));
-      gGrid.append(s("line", { x1: X(1), x2: X(1), y1: HEAD - 3, y2: H - 27, class: "ref-line" }));
-      [0.5, 1, 1.5, 2].forEach(v => gGrid.append(s("text", { x: X(v), y: H - 10, class: "ax-t", "text-anchor": "middle" }, v.toFixed(1) + "×")));
+      from1(gridStep).forEach(v => { if (v !== 1) gGrid.append(s("line", { x1: X(j, v), x2: X(j, v), y1: HEAD, y2: H - 27, class: "ax-grid" })); });
+      gGrid.append(s("line", { x1: X(j, 1), x2: X(j, 1), y1: HEAD - 4, y2: H - 24, class: "base-line" }));
+      from1(labelStep).forEach(v => gGrid.append(s("text", { x: X(j, v), y: H - 9, class: v === 1 ? "ax-t ax-1" : "ax-t", "text-anchor": "middle" }, v.toFixed(1) + "×")));
     });
 
+    const lens = new Map();
     let y = HEAD;
-    groups.forEach(g => {
+    groups.forEach((g, gi) => {
       gBand.append(s("rect", { x: 0, y, width: W, height: BAND - 3, class: "band-bg" }));
       gBand.append(s("text", { x: 10, y: y + 15, class: "band-t" }, g.title));
       y += BAND;
       g.rows.forEach(sys => {
-        const S = SE.systems[sys], cy = y + ROW / 2;
+        /* bar thickness ranks the rows: ServeEvolve, then the single-round +SE rows, then the external baselines */
+        const S = SE.systems[sys], cy = y + ROW / 2, se = sys === "se", bh = se ? 16 : gi ? 13 : 9;
         const hl = s("rect", { x: 0, y, width: W, height: ROW, class: "row-hl", visibility: "hidden" });
         gBack.append(hl);
-        gMarks.append(s("text", { x: 10, y: cy + 4, class: sys === "se" ? "lbl-b" : "lbl" }, S.name));
+        /* over the hover highlight, so a hovered ServeEvolve row keeps its tint and key */
+        if (se) gBack.append(s("rect", { x: 0, y, width: W, height: ROW, class: "row-se" }), s("rect", { x: 0, y, width: 3, height: ROW, class: "row-se-k" }));
+        gMarks.append(s("text", { x: 10, y: cy + 4, class: se ? "lbl-b" : "lbl" }, S.name));
         cols.forEach((col, j) => {
-          const X = colX(j), c = cell(sys, col), g2 = s("g", { class: S.cls });
-          if (!c) g2.append(s("text", { x: X(1) + 6, y: cy + 4, class: "lbl-m" }, "—"));
+          const c = cell(sys, col, split), g2 = s("g", { class: S.cls });
+          if (!c) g2.append(s("text", { x: X(j, 1) + 6, y: cy + 4, class: "lbl-m" }, "—"));
           else {
-            if (Math.abs(c.x - 1) > 0.002) g2.append(s("path", { d: hbar(X(1), X(clamp(c.x, D0, D1)), cy - 6, 12, 3), class: "bar" }));
-            if (c.sd > 0.004) g2.append(whisker("x", X(Math.max(D0, c.x - c.sd)), X(Math.min(D1, c.x + c.sd)), cy));
+            const cut = c.x < D0, x1 = X(j, 1), xv = X(j, cut ? D0 : c.x), was = res.lens.get(sys + col);
+            lens.set(sys + col, xv - x1);
+            if (Math.abs(c.x - 1) > 0.002) g2.append(bar(x1, xv, cy - bh / 2, bh, cut ? 0 : 3, was ? was / (xv - x1) : 0));
+            if (cut) g2.append(s("path", { d: [5, 9].map(d => `M${xv + d + 1.5},${cy - bh / 2 - 2}l-3,${bh + 4}`).join(""), class: "brk val" }));
+            if (c.sd > 0.004) g2.append(whisker("x", X(j, Math.max(D0, c.x - c.sd)), X(j, c.x + c.sd), cy));
             const text = (res.labels === "raw" && c.raw != null ? fnum(c.raw, SE.tasks[col].dp) : fx(c.x)) + MARK[c.mark || ""];
-            g2.append(s("text", { x: X(clamp(c.x + (c.sd || 0), 1, D1)) + 6, y: cy + 4, class: (c.bold ? "lbl-b" : sys === "swept" ? "lbl-m" : "lbl") + " halo" }, text));
+            const lx = X(j, Math.max(1, c.x + (c.sd || 0))) + 6;
+            if (se) {
+              const tw = textW(text, 12);
+              g2.append(s("rect", { x: lx, y: cy - 9, width: r1(tw + 11), height: 18, rx: 9, class: "pill val" }));
+              g2.append(s("text", { x: r1(lx + 5.5 + tw / 2), y: cy + 4, class: "pill-t val" + (c.bold ? " b" : ""), "text-anchor": "middle" }, text));
+            } else g2.append(s("text", { x: lx, y: cy + 4, class: (c.bold ? "lbl-b" : sys === "swept" ? "lbl-m" : gi ? "lbl" : "lbl-2") + " halo val" }, text));
           }
           gMarks.append(g2);
-          const hit = s("rect", { x: L + j * pitch, y, width: pitch, height: ROW, class: "hit cell" });
+          const hit = s("rect", { x: left[j], y, width: (left[j + 1] || W) - left[j], height: ROW, class: "hit cell" });
           hover(hit, e => { hl.setAttribute("visibility", "visible"); showTip(plot, e, e2eTip(sys, col, c, gh, split)); }, () => { hl.setAttribute("visibility", "hidden"); hideTip(plot); });
           gHit.append(hit);
         });
         y += ROW;
       });
     });
+    res.lens = lens;
     return svg;
   }
   function e2eTip(sys, col, c, gh, split) {
@@ -399,11 +463,13 @@
     svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(1), y2: Y(1), class: "ref-line" }));
     svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(defY), y2: Y(defY), class: "ref-line", "stroke-dasharray": "2 4" }));
 
+    const marks = s("g", { class: "wipe" });
+    svg.append(marks);
     if (on("sweep")) {
       const g = s("g", { class: "s-sweep" });
       g.append(s("path", { d: stepPath(D.sweep.x, D.sweep.m, X, Y), class: "ser thin" }));
       g.append(mk("star", X(D.sweep.n5[0]), Y(D.sweep.n5[1]), 4.6));
-      svg.append(g);
+      marks.append(g);
     }
     ["engram", "sahw", "sa", "bo4"].forEach(id => {
       if (!on(id)) return;
@@ -418,7 +484,7 @@
         g.append(s("text", { x: px + 10, y: sy + 4, class: "lbl halo" }, `simulated ${fx(D.engram.sim)}`));
       }
       g.append(mk(T.shape, px, py, 5.2));
-      svg.append(g);
+      marks.append(g);
     });
     if (on("se")) {
       const g = s("g", { class: "s-se" }), q = D.se;
@@ -427,7 +493,7 @@
       g.append(mk("circle", X(q.stop[0]), Y(q.stop[1]), 5.2, "open"));
       g.append(mk("star", X(q.n5[0]), Y(q.n5[1]), 5.2));
       g.append(s("text", { x: X(q.n5[0]) - 9, y: Y(q.n5[1]) + 17, class: "lbl-b halo", "text-anchor": "end" }, fx(q.n5[1])));
-      svg.append(g);
+      marks.append(g);
     }
 
     svg.append(s("text", { x: W - m.r - 4, y: Y(defY) - 6, class: "ref-t halo", "text-anchor": "end" }, "Default"));
@@ -467,7 +533,7 @@
         svg.append(s("text", { x: X(v), y: oy + PH - 13, class: "ax-t", "text-anchor": "middle" }, v.toFixed(1) + "×"));
       });
       [["sa", "SA+SE, 3-seed mean"], ["se", "ServeEvolve, 3-seed mean"]].forEach(([sys, label], i) => {
-        const c = ghCell(sys, task), y = rows[i], g = s("g", { class: SE.systems[sys].cls });
+        const c = ghCell(sys, task), y = rows[i], g = s("g", { class: SE.systems[sys].cls + " wipe" });
         svg.append(s("text", { x: ox, y: y + 4, class: sys === "se" ? "lbl-b" : "lbl" }, label));
         g.append(whisker("x", X(Math.max(0.9, c.x - c.sd)), X(Math.min(1.5, c.x + c.sd)), y, "whisk-c"));
         const dot = mk(sys === "se" ? "dia" : "tri", X(c.x), y, 5.6);
@@ -477,7 +543,7 @@
         svg.append(g, hit);
       });
       svg.append(s("text", { x: ox, y: rows[2] + 4, class: "lbl" }, "ServeEvolve, seeds 0 to 2"));
-      const g = s("g", { class: "s-se" });
+      const g = s("g", { class: "s-se wipe" });
       SE.gh200.seeds.filter(d => d.task === task).forEach(d => {
         const x = X(t.up ? d.v / base : base / d.v), dot = mk("circle", x, rows[2], 5.6);
         dot.classList.add("pt");
@@ -521,11 +587,11 @@
       kinds.forEach(([key, label, cls], k) => {
         const v = CF[key][i], y = y0 + k * A.pitch, g = s("g", { class: cls });
         g.append(s("text", { x: LA - 10, y: y + 10, class: "ax-t", "text-anchor": "end" }, label));
-        g.append(s("path", { d: hbar(XA(1), XA(v), y + 1, 11, 3), class: "bar" }));
-        g.append(s("text", { x: Math.max(XA(v), XA(1)) + 6, y: y + 10.5, class: (key === "joint" ? "lbl-b" : "lbl") + " halo" }, fx(v, 3)));
+        g.append(bar(XA(1), XA(v), y + 1, 11, 3));
+        g.append(s("text", { x: Math.max(XA(v), XA(1)) + 6, y: y + 10.5, class: (key === "joint" ? "lbl-b" : "lbl") + " halo val" }, fx(v, 3)));
         svg.append(g);
       });
-      svg.append(s("line", { x1: XA(prod), x2: XA(prod), y1: y0 + 2 * A.pitch - 2, y2: y0 + 3 * A.pitch - 1, class: "tick-ink" }));
+      svg.append(s("line", { x1: XA(prod), x2: XA(prod), y1: y0 + 2 * A.pitch - 2, y2: y0 + 3 * A.pitch - 1, class: "tick-ink val" }));
       const hit = s("rect", { x: 0, y: y0 - 4, width: pw, height: 3 * A.pitch + 8, class: "hit cell" });
       hover(hit, e => showTip(plot, e, [tipTitle(name),
         tipRow("k-flag", "Flag changes on stock code", fx(CF.flag[i], 3)), tipRow("k-code", "Evolved code, swept flags", fx(CF.code[i], 3)),
@@ -548,11 +614,11 @@
         const v = r[key];
         if (!v) return;
         const a = XB(acc) + (acc ? 1 : 0), b = XB(acc + v) - (acc + v < 99.9 ? 1 : 0);
-        g.append(s("rect", { x: a, y: y + 3, width: Math.max(1.5, b - a), height: 15, rx: 2, class: "bar " + cls }));
-        if (b - a > 34) g.append(s("text", { x: a + 6, y: y + 14.5, class: "seg-t" + (key === "data" ? " ink" : "") }, (v % 1 ? v.toFixed(1) : v) + "%"));
+        g.append(s("rect", { x: a, y: y + 3, width: Math.max(1.5, b - a), height: 15, rx: 2, class: "bar " + cls, style: `transform-origin:${x0}px ${y}px` }));   /* the stack grows as one from 0% */
+        if (b - a > 34) g.append(s("text", { x: a + 6, y: y + 14.5, class: "seg-t val" + (key === "data" ? " ink" : "") }, (v % 1 ? v.toFixed(1) : v) + "%"));
         acc += v;
       });
-      g.append(s("text", { x: x1 + 8, y: y + 14, class: "lbl" }, fx(r.x)));
+      g.append(s("text", { x: x1 + 8, y: y + 14, class: "lbl val" }, fx(r.x)));
       const hit = s("rect", { x: oxB, y: y, width: pw, height: 22, class: "hit cell" });
       hover(hit, e => {
         const rows = [tipTitle(`${r.name} on ${r.label}`), tipRow("k-ctrl", "Control-plane", r.ctrl + "%")];
@@ -584,7 +650,7 @@
   };
   const RES_NOTE = {
     e2e: {
-      mi300a: "Five clean replays per system; agentic rows are 3-seed means with ±1 SD whiskers. ↑ higher is better, ↓ lower is better; bars are oriented so that right of the dashed line is always faster than Best swept. Per-task bars use per-seed scores where the paper's data records them and the ratio of table means otherwise (whiskers scaled to first order); the Geomean column is the paper's reported value. † With fallback: failed or stalled held-out seeds count as 1.0× (2 of 12 SA+SE, 1 of 12 Bo4+SE, 1 of 12 ServeEvolve), and a partially stalled seed averages its valid replays (Bo4+SE RL held-out: 4,370 ± 39 after 1 of 5 seed-0 replays stalled). ‡ 8 of 12 Engram runs fail on hardware and count as 1.0×. * Coding tasks only.",
+      mi300a: "Five clean replays per system; agentic rows are 3-seed means with ±1 SD whiskers. ↑ higher is better, ↓ lower is better; bars are oriented so that right of the 1.0× line is always faster than Best swept. All columns share one scale, so bar lengths compare across tasks, and each column is as wide as its largest value needs. Default's held-out Coding Turn bar (0.57×) runs past the left end of the axis and is cut with a break mark. Per-task bars use per-seed scores where the paper's data records them and the ratio of table means otherwise (whiskers scaled to first order); the Geomean column is the paper's reported value. † With fallback: failed or stalled held-out seeds count as 1.0× (2 of 12 SA+SE, 1 of 12 Bo4+SE, 1 of 12 ServeEvolve), and a partially stalled seed averages its valid replays (Bo4+SE RL held-out: 4,370 ± 39 after 1 of 5 seed-0 replays stalled). ‡ 8 of 12 Engram runs fail on hardware and count as 1.0×. * Coding tasks only.",
       gh200: "Two-run verified optimization scores, 3-seed mean ±1 SD, from a 17.7 to 23.6 h search cap. The paper's GH200 table reports the optimization split, so the held-out toggle is disabled here. ServeEvolve bars average the three per-seed scores; SA+SE bars are the ratio of table means. * Coding Turn only."
     },
     traj: {
@@ -620,28 +686,28 @@
     legend.append(stop, star, legendItem("", { ref: true }, "Best swept"), legendItem("", { ref: true, dash: "2 4" }, "Default"));
   }
 
-  function setupRes() {
+  function setupRes(entrance) {
     const gh = res.hw === "gh200", ctl = $("#res-ctl"), legend = $("#res-legend");
+    res.lens = new Map();   /* a new platform or view: bars grow from the baseline, not from their last length */
     $("#res-title").textContent = RES_TEXT[res.view][res.hw][0];
     $("#res-sub").textContent = RES_TEXT[res.view][res.hw][1];
     $("#res-note").textContent = RES_NOTE[res.view][res.hw];
     ctl.replaceChildren(); legend.replaceChildren();
-    const redraw = () => resChart.redraw();
 
     if (res.view === "e2e") {
       ctl.append(
         h("span", { class: "ctl-label" }, "Split"),
-        seg("Trace split", [{ id: 0, label: "Optimization" }, { id: 1, label: "Held-out", disabled: gh, title: gh ? "The GH200 table reports optimization scores" : null }], gh ? 0 : res.split, v => { res.split = v; redraw(); }),
+        seg("Trace split", [{ id: 0, label: "Optimization" }, { id: 1, label: "Held-out", disabled: gh, title: gh ? "The GH200 table reports optimization scores" : null }], gh ? 0 : res.split, v => { res.split = v; resChart.redraw("anim"); }),
         h("span", { class: "ctl-label" }, "Labels"),
-        seg("Bar labels", [{ id: "x", label: "Speedup ×" }, { id: "raw", label: "Raw units" }], res.labels, v => { res.labels = v; redraw(); }));
-      legend.append(legendItem("", { ref: true }, "Best swept (1.0×)"), legendItem("", { line: false, whisk: true }, "±1 SD across 3 seeds"),
+        seg("Bar labels", [{ id: "x", label: "Speedup ×" }, { id: "raw", label: "Raw units" }], res.labels, v => { res.labels = v; resChart.redraw("relabel"); }));
+      legend.append(legendItem("", { base: true }, "Best swept (1.0×)"), legendItem("", { line: false, whisk: true }, "±1 SD across 3 seeds"),
         h("li", null, "Bold label: best in its column"));
     } else if (res.view === "traj" && !gh) {
       const sim = h("input", { type: "checkbox" });
       sim.checked = res.sim;
-      sim.addEventListener("change", () => { res.sim = sim.checked; redraw(); });
+      sim.addEventListener("change", () => { res.sim = sim.checked; resChart.redraw(); });
       ctl.append(
-        seg("Trajectory", [{ id: "geo", label: "Geomean ($ Budget)" }, { id: "chat", label: "Mooncake Chat" }, { id: "rl", label: "GRPO RL" }, { id: "turn", label: "Coding Turn" }, { id: "batch", label: "Coding Batch" }], res.traj, v => { res.traj = v; trajLegend(); redraw(); }),
+        seg("Trajectory", [{ id: "geo", label: "Geomean ($ Budget)" }, { id: "chat", label: "Mooncake Chat" }, { id: "rl", label: "GRPO RL" }, { id: "turn", label: "Coding Turn" }, { id: "batch", label: "Coding Batch" }], res.traj, v => { res.traj = v; trajLegend(); resChart.redraw("anim"); }),
         h("label", { class: "chk" }, sim, "Show Engram's best simulated score"));
       trajLegend();
     } else if (res.view === "traj") {
@@ -651,7 +717,7 @@
       legend.append(legendItem("k-ctrl", { box: true }, "Control-plane"), legendItem("k-cross", { box: true }, "Cross-layer"), legendItem("k-data", { box: true }, "Data-plane"),
         h("li", null, h("i", { class: "sw tick" }), "Product of flags-only and code-only"), legendItem("", { ref: true }, "Best swept (1.0×)"));
     }
-    redraw();
+    resChart.redraw(entrance);
   }
 
   /* --- full tables --- */
@@ -665,8 +731,8 @@
   const costCell = c => c ? h("td", { class: "r" }, `${c[0].toFixed(1)} / ${fusd(c[1])}`) : h("td", { class: "r na" }, "—");
   const sysHead = id => h("th", { scope: "row" }, SE.systems[id].name, h("small", null, SE.systems[id].what));
 
-  function renderTable(hw) {
-    const host = $("#tbl-main");
+  function renderTable(hw, entrance) {
+    const host = $("#tbl-main"), show = (...kids) => host.replaceChildren(h("div", { class: entrance }, kids));
     if (hw === "mi300a") {
       const M = SE.mi300a, cols = TASKS.concat("geo");
       const top = h("tr", { class: "grp" }, h("th", { rowspan: 2, scope: "col" }, "System"));
@@ -687,7 +753,7 @@
           body.append(tr);
         });
       });
-      host.replaceChildren(
+      show(
         h("div", { class: "scroll" }, h("table", { class: "tbl-min-lg" }, h("thead", null, top, sub), body)),
         h("p", { class: "fine" }, "Five clean replays; 3-seed mean ± SD for agentic rows. Search cost is incremental spend above the shared Best swept sweep, except 24h Flag Sweep, which is counted from Default. ServeEvolve is shown at the default P = 3 stopping rule; runs left to 24 h reach identical scores at 17.7 node-h / $413. * Coding tasks only. † With fallback: failed or stalled held-out seeds revert to 1.0× (2 of 12 SA+SE, 1 of 12 Bo4+SE, 1 of 12 ServeEvolve); without fallback the held-out geomeans are 1.190×, 1.317×, and 1.379×. A partially stalled seed averages its valid replays (Bo4+SE RL held-out: 4,370 ± 39 after 1 of 5 seed-0 replays stalled). ‡ 8 of 12 Engram runs fail on hardware and revert to 1.0×."));
     } else {
@@ -703,7 +769,7 @@
           h("td", { class: "r" }, best ? h("b", null, fnum(d.v, t.dp)) : fnum(d.v, t.dp)), h("td", { class: "r" }, fx(d.x)), h("td", { class: "r" }, d.ctrl + "%"), h("td", { class: "r" }, d.data + "%"), h("td", { class: "r" }, d.gpuH.toFixed(1))));
       });
       const th = (t, r) => h("th", { scope: "col", class: r ? "r" : null }, t);
-      host.replaceChildren(
+      show(
         h("div", { class: "scroll" }, h("table", { class: "tbl-min-sm" },
           h("thead", null, h("tr", null, th("System"), th("GRPO RL, tok/s ↑", 1), th("Coding Turn, s ↓", 1), th("Geomean", 1), th("Search cost, node-h / $", 1))), body)),
         h("p", { class: "fine" }, "Two-run verified optimization scores; 3-seed mean ± SD; 17.7 to 23.6 h search cap. * Coding Turn only. Initial calibration matches held-out step latencies within 2.0 to 6.0% on GH200, versus 32 to 70% for SGLang's static roofline model, and ServeEvolve's RL standard deviation is 3.1× tighter than SA+SE's."),
@@ -716,9 +782,9 @@
 
   function initResults() {
     resChart = chart($("#res-plot-in"), w => ({ e2e: drawE2E, traj: res.hw === "gh200" ? drawSeeds : drawTraj, decomp: drawDecomp })[res.view](w));
-    wire($("#res-hw"), "hw", hw => { res.hw = hw; hideTip($("#res-plot")); setupRes(); });
-    wire($("#tbl-hw"), "hw", renderTable);
-    wire($("#res-view"), "view", v => { res.view = v; hideTip($("#res-plot")); setupRes(); });
+    wire($("#res-hw"), "hw", hw => { res.hw = hw; hideTip($("#res-plot")); setupRes("anim"); });
+    wire($("#tbl-hw"), "hw", hw => renderTable(hw, "enter"));
+    wire($("#res-view"), "view", v => { res.view = v; hideTip($("#res-plot")); setupRes("anim"); });
     setupRes();
     renderTable("mi300a");
   }
@@ -727,11 +793,13 @@
      02  Architecture stage selector
      ===================================================================== */
   function initStages() {
-    const tabs = $$("#stage-tabs button"), hots = $$("#arch .hot"), panels = $$("#arch .stage-panel");
+    const tabs = $$("#stage-tabs button"), hots = $$("#arch .hot"), wires = $$("#arch .wire"), panels = $$("#arch .stage-panel");
     const pick = id => {
       tabs.forEach(b => b.setAttribute("aria-selected", String(b.dataset.stage === id)));
       hots.forEach(g => { g.classList.toggle("on", g.dataset.stage === id); g.setAttribute("aria-pressed", String(g.dataset.stage === id)); });
-      panels.forEach(p => { p.hidden = p.dataset.stage !== id; });
+      /* data-st lists the stages a connector touches */
+      wires.forEach(g => g.classList.toggle("on", g.dataset.st.split(" ").includes(id)));
+      reveal(panels, p => p.dataset.stage === id);
     };
     wire($("#stage-tabs"), "stage", pick);
     hots.forEach(g => {
@@ -755,12 +823,8 @@
       box.append(h("div", { class: "diff-head" }, h("b", null, d.title), h("span", null, d.tag)),
         h("div", { class: "diff-body", tabindex: 0, role: "group", "aria-label": "Code diff: " + d.title }, body));
     });
-    const card = $("#code-card"), caseBar = $("#code-case"), st = { mode: "vendor", cs: "objective" };
-    const show = () => {
-      $(".diff-grid", card).hidden = st.mode !== "vendor";
-      caseBar.hidden = st.mode !== "cases";
-      $$(".case", card).forEach(c => { c.hidden = st.mode !== "cases" || c.dataset.case !== st.cs; });
-    };
+    const card = $("#code-card"), grid = $(".diff-grid", card), caseBar = $("#code-case"), st = { mode: "vendor", cs: "objective" };
+    const show = () => reveal([grid, caseBar, ...$$(".case", card)], p => p === grid ? st.mode === "vendor" : st.mode === "cases" && (p === caseBar || p.dataset.case === st.cs));
     wire($("#code-mode"), "mode", v => { st.mode = v; show(); });
     wire(caseBar, "case", v => { st.cs = v; show(); });
     show();
@@ -806,7 +870,7 @@
   }
   function initLife() {
     const panels = $$("#life-card .life");
-    wire($("#life-tabs"), "life", v => panels.forEach(p => { p.hidden = p.dataset.life !== v; }));
+    wire($("#life-tabs"), "life", v => reveal(panels, p => p.dataset.life === v));
   }
 
   /* =====================================================================
@@ -829,7 +893,7 @@
         readRow("Spend per run", fusd(p.usd), `GPU ${fusd(p.cGpu)}, LLM ${fusd(p.cLlm)}`),
         readRow("Saved versus running 24 h", fusd(full.usd - p.usd), `(${p.savedUsd.toFixed(1)}%)`));
     }
-    function pick(i) { st.p = i; setSeg(String(i)); readout(); c.redraw(); }
+    function pick(i) { st.p = i; setSeg(String(i)); readout(); c.redraw("pick"); }
     const c = chart(host, w => {
       const usd = st.x === "usd", W = Math.max(w, 520), H = 350, m = { l: 52, r: 26, t: 28, b: 46 }, xMax = usd ? 450 : 24;
       const X = lin(0, xMax, m.l, W - m.r), Y = lin(1, 1.4, H - m.b, m.t), px = o => X(usd ? o.usd : o.wall);
@@ -848,13 +912,15 @@
 
       const tip = (title, cls, o, extra) => e => showTip(plot, e, [tipTitle(title), tipRow(cls, "Geomean speedup", fx(o.opt || o.score, 3)), tipRow(null, "Spend", fusd(o.usd)), tipRow(null, "Wall-clock", o.wall.toFixed(1) + " h")].concat(extra ? [tipNote(extra)] : []));
       const base = [["sa", "tri", P.sa, "SA+SE", "One agent session, single round."], ["bo4", "square", P.bo4, "Bo4+SE", "Best of four independent sessions. Whisker: ±1 SD across runs."]];
+      const marks = s("g", { class: "wipe" });
+      svg.append(marks);
       base.forEach(([id, shape, o, name, note]) => {
         const g = s("g", { class: SE.systems[id].cls }), x = px(o), y = Y(o.score), sd = usd ? o.usdSd : o.wallSd;
         if (sd) g.append(whisker("x", X(Math.max(0, (usd ? o.usd : o.wall) - sd)), X(Math.min(xMax, (usd ? o.usd : o.wall) + sd)), y, "whisk-c"));
         const dot = mk(shape, x, y, 6);
         hover(dot, tip(name, SE.systems[id].cls, o, note), () => hideTip(plot));
         g.append(dot, s("text", { x, y: id === "bo4" ? y - 12 : y + 21, class: "lbl halo", "text-anchor": "middle" }, `${name} ${fx(o.score)}`));
-        svg.append(g);
+        marks.append(g);
       });
       const g = s("g", { class: "s-se" });
       g.append(s("path", { d: "M" + P.points.map(o => `${px(o)},${Y(o.opt)}`).join("L"), class: "ser" }));
@@ -862,7 +928,7 @@
       const near = e => { const x = svgX(svg, e, W); return P.points.reduce((best, o, i) => Math.abs(px(o) - x) < Math.abs(px(P.points[best]) - x) ? i : best, 0); };
       const seTip = e => { const o = P.points[near(e)]; tip(`ServeEvolve, ${o.label === "24h" ? "run to 24 h" : o.label}`, "s-se", o, `${o.gain}% of the 24 h gain; ${o.pass.replace("/", " of ")} runs pass held-out checks.`)(e); };
       P.points.map((o, i) => i).sort((a, b) => (a === st.p) - (b === st.p)).forEach(i => {
-        const o = P.points[i], dot = mk("circle", px(o), Y(o.opt), i === st.p ? 7.5 : 5, (i === st.p ? "" : "open ") + "pt");
+        const o = P.points[i], dot = mk("circle", px(o), Y(o.opt), i === st.p ? 7.5 : 5, (i === st.p ? "cur " : "open ") + "pt");
         dot.setAttribute("aria-hidden", "true");   /* pointer-only; the stopping-rule buttons are the accessible control */
         hover(dot, seTip, () => hideTip(plot));
         dot.addEventListener("click", e => pick(near(e)));
@@ -872,10 +938,10 @@
       g.append(s("text", { x: px(P.points[0]) - 4, y: Y(P.points[0].opt) - 13, class: "lbl-b halo", "text-anchor": "end" }, "P=1"));
       g.append(s("text", { x: px(P.points[1]) + 9, y: Y(P.points[1].opt) + 17, class: "lbl-b halo" }, "P=2"));
       g.append(s("text", { x: px(P.points[2]) - 4, y: Y(P.points[2].opt) - 13, class: "lbl-b halo", "text-anchor": "end" }, "P=3, P=4, 24h"));
-      svg.append(g);
+      marks.append(g);
       return svg;
     });
-    wire($("#pat-x"), "x", v => { st.x = v; c.redraw(); });
+    wire($("#pat-x"), "x", v => { st.x = v; c.redraw("anim"); });
     readout();
   }
 
@@ -913,7 +979,7 @@
       svg.append(s("line", { x1: X(st.n), x2: X(st.n), y1: m.t, y2: H - m.b, class: "guide" }));
       const labels = [];
       ["rl", "batch"].forEach(task => {
-        const sel = task === st.task, g = s("g", { class: sel ? "s-se" : "s-def" });
+        const sel = task === st.task, g = s("g", { class: sel ? "s-se wipe" : "s-def" });
         [["d1Gpu", null, "GPU only"], ["d1All", "6 4", "all-in"]].forEach(([key, dash, label]) => {
           g.append(s("line", { x1: X(1), y1: Y(d(task, key, 1)), x2: X(64), y2: Y(d(task, key, 64)), class: "ser" + (sel ? "" : " thin"), "stroke-dasharray": dash }));
           labels.push({ y: Y(d(task, key, 64)), text: `${SE.fleet[task].name}, ${label}`, sel });
@@ -946,7 +1012,7 @@
       return svg;
     });
     slider.addEventListener("input", () => { st.n = +slider.value; readout(); c.redraw(); });
-    wire($("#fleet-task"), "task", v => { st.task = v; readout(); c.redraw(); });
+    wire($("#fleet-task"), "task", v => { st.task = v; readout(); c.redraw("anim"); });
     readout();
   }
 
@@ -974,7 +1040,7 @@
 
       const labels = [];
       LOAD.forEach(([id, cls, name, shape, dash]) => {
-        const q = D[id], g = s("g", { class: cls });
+        const q = D[id], g = s("g", { class: cls + " wipe" });
         g.append(s("path", { d: "M" + D.scales.map((v, i) => `${X(v)},${Y(q.g[i])}`).join("L"), class: "ser" + (id === "se" ? "" : " thin"), "stroke-dasharray": dash }));
         D.scales.forEach((v, i) => {
           if (q.sd[i] > 0.012) g.append(whisker("y", Y(q.g[i] + q.sd[i]), Y(q.g[i] - q.sd[i]), X(v), "whisk-c"));
@@ -1029,7 +1095,7 @@
       labels.push({ y: Y(D.final[0]), text: `After re-evolution ${D.final[0].toFixed(3)}`, bold: true });
       spread(labels, 15, m.t + 8, H - m.b - 2).forEach(o => svg.append(s("text", { x: W - m.r + 8, y: o.y + 4, class: o.bold ? "lbl-b" : "lbl-m" }, o.text)));
 
-      const g = s("g", { class: "s-se" }), c01 = v => clamp(v, 0, 1);
+      const g = s("g", { class: "s-se wipe" }), c01 = v => clamp(v, 0, 1);
       g.append(s("path", { d: stepBand(D.x, D.m.map((v, i) => c01(v - D.sd[i])), D.m.map((v, i) => c01(v + D.sd[i])), X, Y), class: "band" }));
       g.append(s("path", { d: stepPath(D.x, D.m, X, Y), class: "ser" }));
       g.append(mk("circle", X(D.p1.wall), Y(D.p1.score), 5.4, "open"));
@@ -1078,7 +1144,7 @@
           grid.append(b);
         });
       });
-      transferEl = h("div", null, h("p", { class: "heat-ax" }, "Rows: task the commit was evolved on. Columns: held-out task it is replayed on. Values are speedups over Best swept on the target task."), grid);
+      transferEl = h("div", { class: "enter" }, h("p", { class: "heat-ax" }, "Rows: task the commit was evolved on. Columns: held-out task it is replayed on. Values are speedups over Best swept on the target task."), grid);
       return transferEl;
     }
 
@@ -1102,9 +1168,9 @@
     wire($("#drift-tabs"), "drift", v => {
       st.view = v;
       hideTip(plot);
-      notes.forEach(n => { n.hidden = n.dataset.drift !== v; });
+      reveal(notes, n => n.dataset.drift === v);
       legend.replaceChildren(...legendFor(v));
-      c.redraw();
+      c.redraw("anim");
     });
     legend.replaceChildren(...legendFor("load"));
   }
@@ -1139,5 +1205,8 @@
     if (target && !touched && nav && nav.type === "navigate") target.scrollIntoView();
     requestAnimationFrame(() => document.documentElement.classList.add("ready"));
   }));
+  /* looping diagram motion runs only while its figure is on screen */
+  const onScreen = new IntersectionObserver(entries => entries.forEach(e => e.target.classList.toggle("run", e.isIntersecting)));
+  $$(".glance, #arch").forEach(el => onScreen.observe(el));
   initTheme(); initToc(); initResults(); initStages(); initCode(); initFunnel(); initResources(); initLife(); initPatience(); initFleet(); initDrift(); initBib();
 })();

@@ -107,7 +107,7 @@
     <div class="glance-grid">
       <div>
         <p class="gl-t"><span>(a)</span>Coupled hardware-only agent loop</p>
-        <svg class="dg" viewBox="0 0 360 138" role="img" aria-label="An agent holds a 4-GPU node for the whole loop. The GPUs sit idle while the LLM thinks, then run full replays of 26.5 to 44.9 minutes each.">
+        <svg class="dg" viewBox="0 0 360 162" role="img" aria-label="An agent holds a 4-GPU node for the whole loop. The GPUs sit idle while the LLM thinks, then run full replays of 26.5 to 44.9 minutes each.">
           <rect class="b-neutral" x="2" y="42" width="70" height="54" rx="5"/>
           <text class="t-b" x="37" y="66" text-anchor="middle">Agent</text>
           <text class="t-s" x="37" y="82" text-anchor="middle">multi-turn</text>
@@ -121,12 +121,19 @@
           <rect class="b-gpu" x="236" y="40" width="112" height="76" rx="5"/>
           <text class="t-b" x="292" y="73" text-anchor="middle">Full replay</text>
           <text class="t-s" x="292" y="89" text-anchor="middle">26.5 to 44.9 min</text>
+          <!-- one trial at a time: it waits while the LLM thinks, then a full replay crawls across -->
+          <g class="lane lane-a" aria-hidden="true">
+            <line class="trk" x1="116" y1="149" x2="236" y2="149"/>
+            <rect class="rp-bg" x="236" y="146.5" width="112" height="5" rx="2.5"/>
+            <rect class="rp" x="236" y="146.5" width="112" height="5" rx="2.5"/>
+            <circle class="tok" cx="172" cy="149" r="3"/>
+          </g>
         </svg>
         <p>Every trial costs a full replay, and the node waits during reasoning and editing. Few serial trials fit in a practical budget.</p>
       </div>
       <div>
         <p class="gl-t"><span>(b)</span>Unverified proxy simulator</p>
-        <svg class="dg" viewBox="0 0 360 138" role="img" aria-label="An agent searches inside a proxy simulator that contains mock policies and no engine code. A sim-to-real gap from stale kernel costs leads to out-of-memory crashes and multi-second stalls on real GPUs.">
+        <svg class="dg" viewBox="0 0 360 162" role="img" aria-label="An agent searches inside a proxy simulator that contains mock policies and no engine code. A sim-to-real gap from stale kernel costs leads to out-of-memory crashes and multi-second stalls on real GPUs.">
           <rect class="b-neutral" x="2" y="42" width="48" height="54" rx="5"/>
           <text class="t-b" x="26" y="73" text-anchor="middle">Agent</text>
           <line class="ln" x1="50" y1="69" x2="60" y2="69" marker-end="url(#ah-ink)"/>
@@ -144,12 +151,18 @@
           <text class="t-b" x="321.5" y="58" text-anchor="middle">Real GPUs</text>
           <text class="t-s c-bad" x="321.5" y="75" text-anchor="middle">OOM and</text>
           <text class="t-s c-bad" x="321.5" y="89" text-anchor="middle">GPU stalls</text>
+          <!-- trials are fast in the proxy simulator and stop at the hardware boundary -->
+          <g class="lane lane-b" aria-hidden="true">
+            <line class="trk" x1="26" y1="149" x2="272" y2="149"/>
+            <path class="stop" d="M278.5 142v14"/>
+            <circle class="tok b1" cx="26" cy="149" r="3"/><circle class="tok b2" cx="26" cy="149" r="3"/><circle class="tok b3" cx="26" cy="149" r="3"/>
+          </g>
         </svg>
         <p>Search is fast but disconnected from the real engine source and kernel costs, so simulated gains fail when deployed.</p>
       </div>
       <div class="hl">
         <p class="gl-t"><span>(c)</span>ServeEvolve</p>
-        <svg class="dg" viewBox="0 0 360 138" role="img" aria-label="Parallel agents screen candidates in an in-situ CPU simulator that runs the real engine's scheduler and cache code with zero GPUs. Survivors pass targeted GPU gates, semantic parity and paired replay, before a verified commit is promoted.">
+        <svg class="dg" viewBox="0 0 360 162" role="img" aria-label="Parallel agents screen candidates in an in-situ CPU simulator that runs the real engine's scheduler and cache code with zero GPUs. Survivors pass targeted GPU gates, semantic parity and paired replay, before a verified commit is promoted.">
           <rect class="b-neutral" x="8" y="37" width="58" height="54" rx="5"/>
           <rect class="b-neutral" x="2" y="45" width="58" height="54" rx="5"/>
           <text class="t-b" x="31" y="69" text-anchor="middle">Parallel</text>
@@ -168,6 +181,15 @@
           <rect class="b-paper" x="250" y="69" width="98" height="26" rx="4"/>
           <text class="t-s" x="299" y="86" text-anchor="middle" font-weight="600">Paired replay</text>
           <text class="t-xs c-ok" x="299" y="115" text-anchor="middle" font-weight="600">promote if verified</text>
+          <!-- parallel trials stream through the CPU simulator; survivors pass the two GPU gates and one is promoted -->
+          <g class="lane lane-c" aria-hidden="true">
+            <path class="trk" d="M80 142H224c8 0 8 7 16 7M80 149H353M80 156H224c8 0 8-7 16-7"/>
+            <path class="gt" d="M272.5 143v12M316.5 143v12"/>
+            <circle class="end" cx="353" cy="149" r="3.4"/>
+            <circle class="tok c1" cx="80" cy="142" r="2.8"/><circle class="tok c1 late" cx="80" cy="142" r="2.8"/>
+            <circle class="tok c2" cx="80" cy="149" r="2.8"/><circle class="tok c2 late" cx="80" cy="149" r="2.8"/>
+            <circle class="tok c3" cx="80" cy="156" r="2.8"/><circle class="tok c3 late" cx="80" cy="156" r="2.8"/>
+          </g>
         </svg>
         <p>Agents and screening run on CPU against the engine's own Python code. GPUs are leased only for calibration, kernel checks, and verification.</p>
       </div>
@@ -177,6 +199,7 @@
       <li><i style="--c:var(--sky);--f:var(--sky-soft)"></i>CPU simulation</li>
       <li><i style="--c:var(--verm);--f:var(--verm-soft)"></i>GPU hardware</li>
       <li><i class="dash" style="--c:var(--bad);--f:var(--bad-soft)"></i>Idle time or failure</li>
+      <li><i class="dot"></i>Candidate trial</li>
     </ul>
     <figcaption id="glance-cap">Execution loops for inference evolution. On 4×MI300A a clean replay takes 26.5 to 44.9 minutes at <em>Best swept</em>, which bounds how many trials a hardware-only loop can afford. Simulator-only search exploits simulator approximations and turns simulated gains into out-of-memory crashes, stalls, and parity errors on hardware.</figcaption>
   </figure>
@@ -277,30 +300,30 @@
           <rect class="b-paper" x="840" y="20" width="230" height="48" rx="6"/>
           <text class="t-b" x="955" y="41" text-anchor="middle">Serving engine</text>
           <text class="t-s" x="955" y="57" text-anchor="middle">runs the promoted commit</text>
-          <line class="ln" x1="840" y1="44" x2="483" y2="44" marker-end="url(#ah-ink)"/>
+          <g class="wire" data-st="live"><path class="ln" d="M840 44H483" marker-end="url(#ah-ink)"/><path class="flow fl-ink" d="M837 44H489"/></g>
           <text class="t-xs t-it" x="661" y="37" text-anchor="middle">live telemetry</text>
           <text class="t-xs" x="661" y="60" text-anchor="middle">captured traces feed staging, read-only</text>
           <rect class="hl" x="1" y="1" width="1118" height="86" rx="8"/>
         </g>
         <line class="ln ln-dash" x1="0" y1="102" x2="1120" y2="102" style="stroke:var(--rule-2)"/>
         <text class="t-xs t-it" x="620" y="99" text-anchor="middle">isolation boundary</text>
-        <path class="ln-se ln-dash" d="M300 68V183" marker-end="url(#ah-se)"/>
+        <g class="wire" data-st="live 2"><path class="ln-se ln-dash" d="M300 68V183" marker-end="url(#ah-se)"/><path class="flow fl-se" d="M300 71V177"/></g>
         <text class="t-xs c-se" x="308" y="99" font-weight="600">warm restart from the ledger</text>
-        <path class="ln-ok" d="M1030 184V70" marker-end="url(#ah-ok)"/>
+        <g class="wire" data-st="5 live"><path class="ln-ok" d="M1030 184V70" marker-end="url(#ah-ok)"/><path class="flow fl-ok" d="M1030 181V77"/></g>
         <text class="t-xs c-ok" x="1022" y="99" text-anchor="end" font-weight="600">promote</text>
 
         <!-- staging zone -->
         <rect class="b-neutral" x="1" y="116" width="1118" height="220" rx="8"/>
         <text class="t-b" x="18" y="138">CPU-only staging</text>
         <text class="t-s" x="134" y="138">agents, simulator, controller</text>
-        <path class="ln-cpu" d="M950 184V162H400V183" marker-end="url(#ah-cpu)"/>
+        <g class="wire" data-st="5 2"><path class="ln-cpu" d="M950 184V162H400V183" marker-end="url(#ah-cpu)"/><path class="flow fl-cpu" d="M950 181V162H400V177"/></g>
         <text class="t-xs t-it" x="675" y="156" text-anchor="middle">round r + 1</text>
-        <path class="ln-cpu ln-dash" d="M400 162H132V183" marker-end="url(#ah-cpu)"/>
+        <g class="wire" data-st="5 1"><path class="ln-cpu ln-dash" d="M400 162H132V183" marker-end="url(#ah-cpu)"/><path class="flow fl-cpu" d="M400 162H132V177"/></g>
         <text class="t-xs t-it" x="216" y="156" text-anchor="middle">re-calibrate</text>
-        <line class="ln-cpu" x1="230" y1="252" x2="245" y2="252" marker-end="url(#ah-cpu)"/>
-        <line class="ln-cpu" x1="444" y1="252" x2="459" y2="252" marker-end="url(#ah-cpu)"/>
-        <line class="ln-cpu" x1="658" y1="252" x2="673" y2="252" marker-end="url(#ah-cpu)"/>
-        <line class="ln-cpu" x1="872" y1="252" x2="887" y2="252" marker-end="url(#ah-cpu)"/>
+        <g class="wire" data-st="1 2"><path class="ln-cpu" d="M230 252H245" marker-end="url(#ah-cpu)"/><path class="flow fl-cpu" d="M222 252H239"/></g>
+        <g class="wire" data-st="2 3"><path class="ln-cpu" d="M444 252H459" marker-end="url(#ah-cpu)"/><path class="flow fl-cpu" d="M436 252H453"/></g>
+        <g class="wire" data-st="3 4"><path class="ln-cpu" d="M658 252H673" marker-end="url(#ah-cpu)"/><path class="flow fl-cpu" d="M650 252H667"/></g>
+        <g class="wire" data-st="4 5"><path class="ln-cpu" d="M872 252H887" marker-end="url(#ah-cpu)"/><path class="flow fl-cpu" d="M864 252H881"/></g>
 
         <g class="hot" data-stage="1" tabindex="0" role="button" aria-label="Stage 1: in-situ calibration">
           <rect class="b-paper" x="34" y="184" width="196" height="136" rx="6"/>
@@ -357,12 +380,10 @@
         <!-- GPU leases -->
         <rect class="b-gpu" x="1" y="352" width="1118" height="98" rx="8"/>
         <text x="1102" y="373" text-anchor="end"><tspan class="t-b c-gpu">On-demand GPUs</tspan><tspan class="t-s" dx="10">leased only for ground truth</tspan></text>
-        <g>
-          <path class="ln-gpu" d="M125 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M139 384V323" marker-end="url(#ah-gpu)"/>
-          <path class="ln-gpu ln-dash" d="M339 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu ln-dash" d="M353 384V323" marker-end="url(#ah-gpu)"/>
-          <path class="ln-gpu" d="M553 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M567 384V323" marker-end="url(#ah-gpu)"/>
-          <path class="ln-gpu" d="M767 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M781 384V323" marker-end="url(#ah-gpu)"/>
-        </g>
+        <g class="wire" data-st="1"><path class="ln-gpu" d="M125 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M139 384V323" marker-end="url(#ah-gpu)"/><path class="flow fl-gpu" d="M125 323V375"/><path class="flow fl-gpu" d="M139 381V329"/></g>
+        <g class="wire" data-st="2"><path class="ln-gpu ln-dash" d="M339 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu ln-dash" d="M353 384V323" marker-end="url(#ah-gpu)"/><path class="flow fl-gpu" d="M339 323V375"/><path class="flow fl-gpu" d="M353 381V329"/></g>
+        <g class="wire" data-st="3"><path class="ln-gpu" d="M553 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M567 384V323" marker-end="url(#ah-gpu)"/><path class="flow fl-gpu" d="M553 323V375"/><path class="flow fl-gpu" d="M567 381V329"/></g>
+        <g class="wire" data-st="4"><path class="ln-gpu" d="M767 320V381" marker-end="url(#ah-gpu)"/><path class="ln-gpu" d="M781 384V323" marker-end="url(#ah-gpu)"/><path class="flow fl-gpu" d="M767 323V375"/><path class="flow fl-gpu" d="M781 381V329"/></g>
         <rect class="b-paper" x="34" y="384" width="196" height="50" rx="6" style="stroke:var(--verm)"/>
         <text class="t-b" x="132" y="405" text-anchor="middle">Baseline replays</text><text class="t-s" x="132" y="421" text-anchor="middle">and shape probes</text>
         <rect class="b-paper" x="248" y="384" width="196" height="50" rx="6" style="stroke:var(--verm)"/>
