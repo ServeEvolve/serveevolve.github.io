@@ -68,6 +68,8 @@ sub { font-size: .72em; line-height: 0; }
 .where { display: inline-flex; align-items: center; gap: .6rem; padding-left: .9rem; border-left: 1px solid var(--rule-2); color: var(--mut); white-space: nowrap; }
 .where b { font-weight: 600; color: var(--navy); }
 .where i { width: 1px; height: .8rem; background: var(--orange); }
+.act-pill { display: inline-flex; align-items: center; gap: .45rem; padding: .22rem .68rem; border: 1px solid var(--rule-2); border-radius: 9rem; background: var(--panel); font-size: .8125rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+.act-pill b { color: var(--orange); font-variant-numeric: tabular-nums; }
 .ctl { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
 .ib { display: inline-grid; place-items: center; width: 2.125rem; height: 2.125rem; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--ink-2); cursor: pointer; text-decoration: none; }
 .ib:hover { color: var(--ink); border-color: var(--rule-2); background: var(--panel); }
@@ -86,9 +88,12 @@ sub { font-size: .72em; line-height: 0; }
 .rail i.gap { margin-left: .7rem; }
 
 /* ---------- slide ---------- */
-.slide { position: fixed; inset: 3.5rem 0 0; display: none; grid-template-rows: auto minmax(0, 1fr); gap: 1.5rem; padding: 1.95rem max(4.5rem, calc(50vw - 45.5rem)) 2.4rem; overflow: hidden; }
+.slide { position: fixed; inset: 3.5rem 0 0; display: none; grid-template-rows: auto minmax(0, 1fr); gap: 1.25rem; padding: 1.45rem max(4.5rem, calc(50vw - 45.5rem)) 2.3rem; overflow: hidden; }
 .slide.on { display: grid; }
-.head h2 { font: 500 2.875rem/1.1 var(--serif); letter-spacing: -.025em; }
+.head .eyebrow { display: flex; align-items: center; gap: .55rem; margin: 0 0 .38rem; font: 600 .8125rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--mut); }
+.head .eyebrow b { color: var(--orange); font-weight: 600; font-variant-numeric: tabular-nums; }
+.head .eyebrow i { width: 1.4rem; height: 1px; background: var(--rule-2); }
+.head h2 { font: 500 2.75rem/1.1 var(--serif); letter-spacing: -.025em; }
 .head h2 code { font-size: .8em; letter-spacing: -.02em; }
 .head p { margin-top: .5rem; font-size: 1.25rem; line-height: 1.4; color: var(--ink-2); }
 .head p em { font-style: italic; }
@@ -157,6 +162,21 @@ sub { font-size: .72em; line-height: 0; }
 [data-tip] { cursor: default; }
 .tip { position: fixed; z-index: 60; left: 0; top: 0; max-width: 22rem; padding: .55rem .8rem; border-radius: .4rem; background: var(--tip-bg); color: var(--tip-ink); font-size: 1rem; line-height: 1.45; pointer-events: none; opacity: 0; box-shadow: 0 .5rem 1.6rem rgba(2, 6, 23, .28); white-space: pre-line; font-variant-numeric: tabular-nums; }
 .tip.on { opacity: 1; }
+
+/* ---------- laser pointer: a zero-size box moved by transform, with the halo, the core (i), and the click pulse (b) centred on it ---------- */
+.laser-dot, .laser-trail { position: fixed; left: 0; top: 0; z-index: 70; display: none; pointer-events: none; }
+.laser-dot { --d: max(12px, .73rem); width: 0; height: 0; opacity: 0; will-change: transform; }
+.laser-dot.on { opacity: 1; }
+.laser-dot::before, .laser-dot i, .laser-dot b { content: ""; position: absolute; left: calc(var(--s) / -2); top: calc(var(--s) / -2); width: var(--s); height: var(--s); border-radius: 50%; }
+.laser-dot::before { --s: calc(var(--d) * 4.6); background: radial-gradient(closest-side, rgba(255, 52, 28, .5), rgba(255, 52, 28, .2) 42%, rgba(255, 52, 28, 0)); }
+.laser-dot i { --s: var(--d); background: radial-gradient(closest-side, #ffe9e2 0 16%, #ff5b42 46%, #f5210f 100%); box-shadow: 0 0 0 1px rgba(255, 255, 255, .75), 0 0 .5rem rgba(255, 40, 20, .75); }
+.laser-dot b { --s: calc(var(--d) * 2.2); border: 2px solid #f5210f; opacity: 0; }
+.laser-trail { width: 100vw; height: 100vh; opacity: .42; }
+html.laser .laser-dot, html.laser .laser-trail { display: block; }
+html.laser:has(dialog[open]) .laser-dot, html.laser:has(dialog[open]) .laser-trail { display: none; }
+html.laser #deck { touch-action: none; }
+html.laser #deck, html.laser #deck * { cursor: none !important; }
+#btn-laser[aria-pressed="true"] { color: var(--orange); border-color: currentColor; background: var(--orange-soft); }
 
 /* ---------- toggles ---------- */
 .seg { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 9rem; padding: .1875rem; background: var(--paper); }
@@ -329,6 +349,7 @@ dialog::backdrop { background: rgba(11, 16, 22, .5); }
   .seg button, .ib { transition: color .12s ease, background-color .16s ease, border-color .16s ease; }
   .rail i { transition: background-color .2s ease; }
   .tip { transition: opacity .08s; }
+  .laser-dot { transition: opacity .1s ease; }
   .ctl .ib, .ctl .sep { transition: opacity .3s ease; }
   .theme-fade * { transition: background-color .32s var(--ease), color .32s var(--ease), border-color .32s var(--ease), fill .32s var(--ease), stroke .32s var(--ease) !important; }
 }
@@ -342,7 +363,7 @@ dialog::backdrop { background: rgba(11, 16, 22, .5); }
   html { font-size: 16px; }
   body { height: auto; overflow: auto; }
   .bar { position: sticky; top: 0; gap: .5rem; padding: 0 .75rem; }
-  .brand span, .where, .sep, #btn-full, #btn-help, #btn-paper { display: none; }
+  .brand span, .where, .act-pill, .sep, #btn-laser, #btn-full, #btn-help, #btn-paper { display: none; }
   .count { min-width: 3.6rem; }
   .rail, .cover .go { display: none; }
   .slide, #s1 { position: static; padding: 1.5rem 1.125rem 3rem; overflow: visible; }
@@ -383,7 +404,7 @@ dialog::backdrop { background: rgba(11, 16, 22, .5); }
   html { font-size: 12.8px; }
   body { height: auto; overflow: visible; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .bar, .rail, .tip, .seg, dialog, .cover .go { display: none !important; }
+  .bar, .rail, .tip, .laser-dot, .laser-trail, .seg, dialog, .cover .go { display: none !important; }
   .slide, .slide.on { position: relative; inset: auto; display: grid; width: 100rem; height: 56.2rem; padding: 3.2rem 4.5rem 3rem; break-after: page; break-inside: avoid; }
   .slide:last-of-type { break-after: auto; }
   .slide [data-step] { opacity: 1; visibility: visible; }

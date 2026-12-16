@@ -4,7 +4,8 @@
   const root = document.documentElement, $ = id => document.getElementById(id);
   const slides = [...document.querySelectorAll(".slide")];
   const MAIN = slides.filter(s => s.id[0] === "s").length, BACK = slides.length - MAIN;
-  const ACTS = [["A", "The problem", "S1–S4"], ["B", "The method", "S5–S12"], ["C", "What it discovered", "S13–S15"], ["D", "Results and open questions", "S16–S20"], ["X", "Backup", "B1–B8"]];
+  const ACTS = [["A", "Background & Motivation", "S1–S4", "01"], ["B", "System Design", "S5–S12", "02"], ["C", "Case Studies", "S13–S15", "03"], ["D", "Evaluation & Discussion", "S16–S20", "04"], ["X", "Backup", "B1–B8", ""]];
+  const ACT_MAP = Object.fromEntries(ACTS.map(a => [a[0], a]));
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   let cur = -1, at = 0;
 
@@ -12,6 +13,13 @@
   const deck = slides.map((el, i) => {
     const stepped = [...el.querySelectorAll("[data-step]")].map(n => [n, +n.dataset.step]);
     const back = i >= MAIN, label = back ? "B" + (i - MAIN + 1) : String(i + 1);
+    const head = el.querySelector(".head"), actInfo = ACT_MAP[el.dataset.act];
+    if (head && !back && actInfo && actInfo[3]) {
+      const eb = document.createElement("p");
+      eb.className = "eyebrow";
+      eb.innerHTML = `<b>${actInfo[3]}</b><i aria-hidden="true"></i><span>${actInfo[1]}</span>`;
+      head.prepend(eb);
+    }
     const h = el.querySelector("h2, h1").cloneNode(true);
     const badge = h.querySelector(".bk"); if (badge) badge.remove();
     const no = document.createElement("div");
@@ -44,6 +52,11 @@
       d.el.classList.add("on");
       ticks.forEach((t, k) => { t.classList.toggle("done", k < i); t.classList.toggle("cur", k === i); });
       $("count").innerHTML = `${d.label} <span>/ ${d.total}</span>`;
+      const ap = $("act-pill"), ai = ACT_MAP[d.el.dataset.act];
+      if (ap) {
+        if (i === 0 || !ai) { ap.hidden = true; }
+        else { ap.hidden = false; ap.innerHTML = ai[3] ? `<b>${ai[3]}</b><span>${ai[1]}</span>` : `<span>${ai[1]}</span>`; }
+      }
       document.title = `${d.label}. ${d.title} | ServeEvolve Slides`;
       if (location.hash !== "#" + d.el.id) history.replaceState(null, "", "#" + d.el.id);
       window.scrollTo(0, 0);
@@ -77,9 +90,9 @@
 
   /* ---------- overview and help ---------- */
   const ov = $("overview"), help = $("help"), ovCards = [];
-  ACTS.forEach(([k, name, range]) => {
+  ACTS.forEach(([k, name, range, num]) => {
     const act = document.createElement("div"); act.className = "ov-act";
-    act.innerHTML = `<h3>${k === "X" ? name : "Act " + k}<small>${k === "X" ? range : name}</small></h3><div class="ov-g"></div>`;
+    act.innerHTML = `<h3>${k === "X" ? name : num + " / " + name}<small>${range}</small></h3><div class="ov-g"></div>`;
     deck.forEach((d, i) => {
       if (d.el.dataset.act !== k) return;
       const b = document.createElement("button"); b.type = "button";
@@ -112,6 +125,67 @@
   document.addEventListener("pointermove", wake);
   ["fullscreenchange", "webkitfullscreenchange"].forEach(n => document.addEventListener(n, wake));
 
+  /* ---------- laser pointer ---------- */
+  const dot = $("laser"), pulse = dot.querySelector("b"), trail = $("laser-trail"), ink = trail.getContext("2d"), lbtn = $("btn-laser");
+  const narrow = window.matchMedia("(max-width: 859.98px)"), TAIL = 220; /* TAIL: how long a point of the trail lives, in ms */
+  let laserOn = false, seen = null, pts = [], raf = 0, core = 12;
+  /* the trail canvas takes no memory while the laser is off */
+  function fitTrail() {
+    const r = laserOn ? window.devicePixelRatio || 1 : 0;
+    trail.width = Math.round(window.innerWidth * r); trail.height = Math.round(window.innerHeight * r);
+    if (r) { ink.scale(r, r); core = dot.querySelector("i").offsetWidth; }
+  }
+  const mid = (a, b) => [(a.x + b.x) / 2, (a.y + b.y) / 2];
+  /* opaque strokes that get thinner with age; the canvas itself is translucent, so overlapping joints never show */
+  function drawTrail(now) {
+    raf = 0;
+    while (pts.length && now - pts[0].t > TAIL) pts.shift();
+    ink.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    if (!pts.length) return;
+    ink.strokeStyle = "#ff2d16"; ink.lineCap = "round";
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      ink.lineWidth = core * .85 * Math.min(1, 1 - (now - b.t) / TAIL);
+      ink.beginPath();
+      ink.moveTo(...(i > 1 ? mid(pts[i - 2], a) : [a.x, a.y]));
+      ink.quadraticCurveTo(a.x, a.y, ...(i < pts.length - 1 ? mid(a, b) : [b.x, b.y]));
+      ink.stroke();
+    }
+    raf = requestAnimationFrame(drawTrail);
+  }
+  function hideLaser() { dot.classList.remove("on"); pts = []; }
+  /* the top bar keeps the normal cursor, so the dot steps aside there */
+  function placeLaser(x, y, over) {
+    if (over && over.closest && over.closest(".bar")) { hideLaser(); return false; }
+    dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    dot.classList.add("on");
+    return true;
+  }
+  function moveLaser(e) {
+    seen = [e.clientX, e.clientY];
+    if (!laserOn || !placeLaser(e.clientX, e.clientY, e.target) || still.matches) return;
+    const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (all.length ? all : [e]).forEach(p => pts.push({ x: p.clientX, y: p.clientY, t: p.timeStamp }));
+    if (!raf) raf = requestAnimationFrame(drawTrail);
+  }
+  function setLaser(on) {
+    laserOn = on;
+    root.classList.toggle("laser", on); lbtn.setAttribute("aria-pressed", String(on));
+    hideLaser(); fitTrail();
+    if (on && seen) placeLaser(...seen, document.elementFromPoint(...seen));
+  }
+  const leave = () => { seen = null; hideLaser(); };
+  window.addEventListener("pointermove", moveLaser, { passive: true });
+  window.addEventListener("pointerdown", e => {
+    moveLaser(e);
+    if (laserOn && dot.classList.contains("on") && !still.matches) pulse.animate([{ transform: "scale(.5)", opacity: .9 }, { transform: "scale(1.9)", opacity: 0 }], { duration: 420, easing: "cubic-bezier(.22, 1, .36, 1)" });
+  }, { passive: true });
+  root.addEventListener("pointerleave", leave);
+  window.addEventListener("blur", leave);
+  window.addEventListener("resize", () => { if (laserOn) fitTrail(); });
+  /* the button is hidden on small screens, so do not leave the laser on there */
+  narrow.addEventListener("change", () => { if (narrow.matches) setLaser(false); });
+
   /* ---------- keyboard ---------- */
   document.addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -120,6 +194,8 @@
     if (k === "?") { e.preventDefault(); toggleDialog(help); return; }
     if (low === "t") { toggleTheme(); return; }
     if (low === "f") { toggleFull(); return; }
+    if (low === "l") { if (!e.repeat) setLaser(!laserOn); return; }
+    if (k === "Escape" && laserOn && !ov.open && !help.open) { setLaser(false); return; }
     if (ov.open) {
       const d = { ArrowRight: 1, ArrowLeft: -1 }[k], i = ovCards.indexOf(document.activeElement);
       if (d && ovCards[i + d]) { e.preventDefault(); ovCards[i + d].focus(); }
@@ -134,13 +210,13 @@
 
   /* ---------- pointer and touch ---------- */
   const on = (id, f) => $(id).addEventListener("click", f);
-  on("btn-next", next); on("btn-prev", back); on("btn-grid", () => toggleDialog(ov)); on("btn-help", () => toggleDialog(help)); on("btn-full", toggleFull);
+  on("btn-next", next); on("btn-prev", back); on("btn-grid", () => toggleDialog(ov)); on("btn-help", () => toggleDialog(help)); on("btn-full", toggleFull); on("btn-laser", () => setLaser(!laserOn));
   tbtn.addEventListener("click", toggleTheme);
   /* after a mouse click, hand focus back to the page so Space and the arrows keep driving the deck */
   document.addEventListener("click", e => { const b = e.target.closest(".bar button, .seg button"); if (b && e.detail) b.blur(); });
   let touch = null;
   const scrollsX = n => { for (; n && n !== document.body; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; };
-  document.addEventListener("touchstart", e => { const p = e.changedTouches[0]; touch = e.touches.length === 1 && !ov.open && !help.open && !scrollsX(e.target.nodeType === 1 ? e.target : e.target.parentElement) ? [p.clientX, p.clientY] : null; }, { passive: true });
+  document.addEventListener("touchstart", e => { const p = e.changedTouches[0]; touch = e.touches.length === 1 && !laserOn && !ov.open && !help.open && !scrollsX(e.target.nodeType === 1 ? e.target : e.target.parentElement) ? [p.clientX, p.clientY] : null; }, { passive: true });
   document.addEventListener("touchend", e => {
     if (!touch) return;
     const p = e.changedTouches[0], dx = p.clientX - touch[0], dy = p.clientY - touch[1]; touch = null;
