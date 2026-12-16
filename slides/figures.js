@@ -23,31 +23,29 @@
   const stair = pts => pts.map((p, i) => i ? "H" + n1(p[0]) + "V" + n1(p[1]) : "M" + n1(p[0]) + " " + n1(p[1])).join("");
 
   const A = SE.mi300a.rows, S = SE.series;
+  /* task names used across the deck; S3 introduces them */
+  const NAME = { chat: "Interactive Chat", rl: "RL Rollouts", turn: "Coding Turn", batch: "Coding Batch" };
   const FIG = {};
 
-  /* ---------- S3: four tasks ---------- */
+  /* ---------- S3: four workloads ---------- */
   FIG.tasks = () => {
     const rows = [
-      ["Mooncake Chat", "bursty, open loop", ["Goodput: first token within 3 s", "and at most 60 ms per token"], ["No mixed chunking, short prefills first,", "Mamba-to-KV ratio 0.5, TLRU eviction"], 66.2, 33.8, A.swept.geo && 0.563 / 0.494],
-      ["GRPO RL", "256 in flight, 8 answers per prompt", ["Throughput: output tokens", "per second"], ["Dense mixed chunking,", "Mamba-to-KV ratio 1.8"], 6.7, 93.3, 3240 / 2752],
-      ["Coding Turn", "closed-loop agent sessions", ["Mean delay of each turn"], ["At most 128 running requests,", "larger chunks, TLRU eviction"], 33.7, 66.3, 235.3 / 197.1],
-      ["Coding Batch", "closed-loop agent sessions", ["Time until the last", "session finishes"], ["No concurrency cap,", "LRU eviction"], 46.3, 53.7, 2524 / 2394]
+      ["Interactive Chat", ["Mooncake trace:", "bursty open-loop user turns"], ["Goodput: share of requests meeting", "first-token (≤ 3 s) and per-token", "(≤ 60 ms) latency targets"], 66.2, 33.8, "Burst queueing and long-prompt head-of-line blocking"],
+      ["RL Rollouts", ["GRPO: 256 concurrent requests,", "8 shared-prefix rollouts per prompt"], ["Output throughput (tokens/s)"], 6.7, 93.3, "Continuous dense GPU forward steps and cross-GPU collectives"],
+      ["Agentic Coding (Turn Latency)", ["Closed-loop multi-turn", "coding and tool sessions"], ["Mean wait time per turn"], 33.7, 66.3, "Per-turn cache reuse coupled with long-context GPU execution"],
+      ["Agentic Coding (Batch Time)", ["Offline evaluation sweep over", "multi-turn coding sessions"], ["Total time to finish all sessions"], 46.3, 53.7, "High-concurrency batching coupled with sustained kernel throughput"]
     ];
-    const bx = 880, bw = 440, y0 = 52, rh = 150;
-    let s = T(0, 22, "Task", "s") + T(292, 22, "What counts as better", "s") + T(566, 22, "Best launch flags", "s") + R(bx, 10, 14, 14, "f-cb", 3) + T(bx + 22, 22, "Control plane", "b") + R(bx + 140, 10, 14, 14, "f-vm", 3) + T(bx + 162, 22, "Data plane", "b") + T(1456, 22, "Best flags vs. stock", "s end") + P(`M0 38H1456`, "heavy");
+    const ox = 452, bx = 812, bw = 644, y0 = 40, rh = 150, big = 'style="font-size:17px"';
+    let s = T(0, 20, "Workload and traffic pattern", "h2") + T(ox, 20, "Service objective", "h2") + T(bx, 20, "Where headroom lives", "h2") + R(1200, 7, 14, 14, "f-cb", 3) + T(1222, 20, "Control plane", "b") + R(1346, 7, 14, 14, "f-vm", 3) + T(1368, 20, "Data plane", "b") + P("M0 38H1456", "heavy");
     rows.forEach((r, i) => {
-      const y = y0 + i * rh, m = y + 54, w = r[4] / 100 * bw;
-      s += T(0, m, r[0], "sf") + T(0, m + 27, r[1], "s");
-      r[2].forEach((t, k) => { s += T(292, m - 4 + k * 23 - (r[2].length > 1 ? 4 : -4), t, "b"); });
-      r[3].forEach((t, k) => { s += T(566, m - 8 + k * 23, t, "b"); });
-      s += G(R(bx, m - 28, w - 1, 44, "f-cb", 3, `${r[0]}, control plane: ${r[4]}% of probe sensitivity`) + R(bx + w + 1, m - 28, bw - w - 1, 44, "f-vm", 3, `${r[0]}, data plane: ${r[5]}% of probe sensitivity`), 'class="gx"');
-      s += w > 60 ? T(bx + 14, m, Math.round(r[4]) + "%", "on", 'style="font-size:20px"') : T(bx + w / 2, m - 36, Math.round(r[4]) + "%", "v mid");
-      s += T(bx + bw - 14, m, Math.round(r[5]) + "%", "on end", 'style="font-size:20px"');
-      s += T(1456, m + 2, X(r[6]), "N3 end");
-      if (i < 3) s += P(`M0 ${y + rh - 18}H1456`, "grid");
+      const y = y0 + i * rh, w = r[3] / 100 * bw;
+      s += T(0, y + 55, r[0], "sf") + r[1].map((t, k) => T(0, y + 86 + k * 23, t, "b")).join("");
+      s += r[2].map((t, k) => T(ox, y + 81 + (k - (r[2].length - 1) / 2) * 25, t, "b", big)).join("");
+      s += G(R(bx, y + 30, w - 1, 50, "f-cb", 3, `${r[0]}, control plane: ${r[3]}% of measured sensitivity`) + R(bx + w + 1, y + 30, bw - w - 1, 50, "f-vm", 3, `${r[0]}, data plane: ${r[4]}% of measured sensitivity`), 'class="gx"');
+      s += (w > 60 ? T(bx + 16, y + 62, Math.round(r[3]) + "%", "on", 'style="font-size:21px"') : T(bx + w / 2, y + 61, Math.round(r[3]) + "%", "on mid", 'style="font-size:18px"')) + T(bx + bw - 16, y + 62, Math.round(r[4]) + "%", "on end", 'style="font-size:21px"');
+      s += T(bx, y + 110, r[5], "b", big);
+      if (i < 3) s += P(`M0 ${y + rh}H1456`, "grid");
     });
-    const py = y0 + 3 * rh - 18;
-    s += R(0, py - 16, 338, 32, "bx or", 16) + T(169, py + 5, "Same session trace, different objective", "b mid", 'style="font-weight:600"');
     return s;
   };
 
@@ -65,7 +63,7 @@
     s += P(line(pts(hyb, x0, x1)), "ln sk t3 wp");
     xs.forEach((x, i) => { s += C(x, truth(x) + dev[i], 4.5, "f-ink dot"); });
     s += T(x1, truth(xh) + 28, "Trees alone go flat: 48–76% error", "v end", 'style="font-size:17px"') + T(x1, truth(xh) + 50, "they cannot extrapolate", "s end");
-    s += T(xh + 16, 68, "Ridge + monotone trees", "v", 'style="font-size:17px"') + T(xh + 16, 90, "keep rising: 13–33% error", "v", 'style="font-size:17px"');
+    s += T(xh + 16, 68, "Linear trend + monotone trees", "v", 'style="font-size:17px"') + T(xh + 16, 90, "keep rising: 13–33% error", "v", 'style="font-size:17px"');
     s += T(x0, 392, "Dots: measured steps. Dashed: true trend. Errors are for prefills of 4K tokens or more.", "s");
     return s;
   };
@@ -104,44 +102,43 @@
     return s;
   };
 
-  /* ---------- S10: branch funnel ---------- */
-  FIG.funnel = () => {
-    const ST = [
-      [358, "Explored branches", "12 runs, 103 rounds", "f-sl"],
-      [198, "After simulation or microbenchmark", "160 screened out", "f-sk", "CPU, or a brief GPU lease"],
-      [131, "After diff review", "67 vetoed", "f-sk", "0 GPU-s: reviewer has no shell, never sees the speedup"],
-      [115, "After semantic parity on a booted server", "12 skipped for budget or conflict, 4 stopped", "f-vm", "10 to 60 s on 4 GPUs"],
-      [66, "Promoted after paired replay", "49 rejected", "f-tl", "up to two full replays on 4 GPUs"]
-    ];
-    const w = lin(0, 358, 0, 560);
-    let s = "";
-    ST.forEach((r, i) => {
-      const y = i * 130, W = w(r[0]);
-      let g = T(0, y + 22, r[1], "h");
-      if (r[4]) g += T(850, y + 22, r[4], "s end");
-      if (i) g += R(W + 2, y + 36, w(ST[i - 1][0]) - W - 2, 44, "zn bd", 3) + `<rect x="${n1(W + 2)}" y="${y + 36}" width="${n1(w(ST[i - 1][0]) - W - 2)}" height="44" fill="url(#h-bad)" rx="3"${tip(r[2])}/>`;
-      g += R(0, y + 36, W, 44, r[3] + " gx", 4, `${r[0]} branches left (${(r[0] / 3.58).toFixed(1)}%)`);
-      g += T(16, y + 66, num(r[0]), "on", 'style="font-size:24px"');
-      g += T((i ? w(ST[i - 1][0]) : W) + 14, y + 63, r[2], "b");
-      if (i) g += P(`M8 ${y - 42}V${y - 4}`, "ln", 'marker-end="url(#a-ink)"');
-      s += i ? step(i, g) : g;
+  /* ---------- S12: the three mechanisms of Stage 5 (schematics) ---------- */
+  FIG.recal = () => {
+    const px = [40, 72, 104, 138, 172, 206, 240, 272], dev = [2, -3, 3, -2, 3, -3, 2, -2], old = x => 112 - (x - 20) * .33, now = x => 120 - (x - 20) * .17;
+    let s = P("M20 8V140H300", "axis") + T(160, 162, "batch size", "x mid") + T(0, 0, "step latency", "x mid", 'transform="translate(11 74) rotate(-90)"');
+    s += P(line([[20, old(20)], [292, old(292)]]), "ln bd dash") + P(line([[20, now(20)], [292, now(292)]]), "ln sk t3") + px.map((x, i) => C(x, now(x) + dev[i], 4, "f-ink dot")).join("");
+    return s + T(304, old(292) + 5, "stale model", "h2 c-bd") + T(304, now(292) - 2, "re-fitted model", "h2 c-sk") + T(304, now(292) + 19, "dots: steps measured", "x") + T(304, now(292) + 36, "after the commit", "x");
+  };
+  FIG.ledger = () => {
+    const X0 = [0, 106, 192, 278], rows = [["Queueing", "gain", "not run", "review: unsafe clock", 0], ["Prefill stalls", "gain", "gain", "promoted", 1], ["Cache pool", "gain", "none", "replay: no speedup", 0], ["Eviction", "gain", "not run", "parity: stale cache", 0]];
+    let s = ["Bottleneck", "Simulated", "Measured", "Outcome"].map((t, i) => T(X0[i] + (i ? 0 : 8), 16, t, "x")).join("") + P("M0 26H448", "heavy");
+    rows.forEach((r, i) => {
+      const y = 28 + i * 32;
+      if (r[4]) s += R(0, y, 448, 31, "zn tl", 2);
+      s += T(8, y + 21, r[0], "b") + T(X0[1], y + 21, r[1], "b c-sk") + T(X0[2], y + 21, r[2], r[2] === "gain" ? "b c-tl" : "b c-mut") + T(X0[3], y + 21, r[3], r[4] ? "h2 c-tl" : "b c-bd") + P(`M0 ${y + 32}H448`, "grid");
     });
-    s += step(4, T(0, 636, "Counts: branches still alive after each check. Hatched: removed by it.", "s"));
-    return s;
+    return s + T(448, 170, "illustrative entries", "x end");
+  };
+  FIG.halt = () => {
+    const a = [[20, 128], [56, 104], [92, 80], [128, 56], [164, 50], [200, 46], [236, 44]], b = [[300, 108], [336, 78], [372, 50]];
+    let s = R(146, 22, 96, 118, "zn tl", 3) + P("M20 8V140H440", "axis") + T(230, 162, "hardware-verified rounds", "x mid") + T(0, 0, "score", "x mid", 'transform="translate(11 74) rotate(-90)"');
+    s += P(stair(a), "ln tl t3") + a.map(p => C(p[0], p[1], 4.5, "f-tl dot")).join("") + T(194, 98, "last P = 3", "b mid") + T(194, 118, "< 1.5σ", "h2 mid");
+    s += P("M242 22V140", "ln bd") + T(249, 35, "stop", "h2 c-bd") + P("M286 56V140", "ref") + P(stair(b), "ln cb t3") + b.map(p => C(p[0], p[1], 4.5, "f-cb dot")).join("");
+    return s + T(382, 48, "warm", "h2 c-cb") + T(382, 67, "restart", "h2 c-cb") + T(292, 130, "drift", "b");
   };
 
-  /* ---------- S12: Engram, simulated against real ---------- */
+  /* ---------- B9: Engram, simulated against real ---------- */
   FIG.engram = () => {
     const rows = [
-      ["Mooncake Chat", S.traj.chat.engram.sim, null, "2 of 3 runs out of memory at startup, the third is slower"],
-      ["GRPO RL", S.traj.rl.engram.sim, null, "3 of 3 runs stall"],
-      ["Coding Turn", S.traj.turn.engram.sim, null, "3 of 3 runs crash on live requests"],
-      ["Coding Batch", S.traj.batch.engram.sim, S.normOpt.engram.m[3], "runs, but slower: 2,632 s against 2,394 s"]
+      [NAME.chat, S.traj.chat.engram.sim, null, "2 of 3 runs out of memory at startup, the third is slower"],
+      [NAME.rl, S.traj.rl.engram.sim, null, "3 of 3 runs stall"],
+      [NAME.turn, S.traj.turn.engram.sim, null, "3 of 3 runs crash on live requests"],
+      [NAME.batch, S.traj.batch.engram.sim, S.normOpt.engram.m[3], "runs, but slower: 2,632 s against 2,394 s"]
     ];
     const x = lin(.8, 1.8, 190, 900), y0 = 70, rh = 108;
     let s = G(C(196, 18, 7, "ring pl") + T(212, 24, "Simulated speedup", "b") + C(388, 18, 7.5, "f-vm") + T(404, 24, "Measured on GPUs", "b") + P("M570 11l14 14M584 11l-14 14", "ln bd t3") + T(596, 24, "Fails, counted as 1.0×", "b"));
     [.8, 1, 1.2, 1.4, 1.6, 1.8].forEach(v => { s += P(`M${n1(x(v))} 46V502`, v === 1 ? "base" : "grid") + T(x(v), 528, v.toFixed(1) + "×", "ax mid"); });
-    s += T(x(1), 554, "Best swept flags", "s mid");
+    s += T(x(1), 554, "tuned flags", "s mid");
     rows.forEach((r, i) => {
       const y = y0 + i * rh + 30, v = r[2] || 1;
       s += T(0, y + 6, r[0], "h") + P(`M${n1(x(r[1]) - 12)} ${y}H${n1(x(v) + 18)}`, "ln bd", 'marker-end="url(#a-bd)"') + C(x(r[1]), y, 9, "ring pl", `${r[0]}: ${X(r[1])} in simulation`) + T(x(r[1]) + 18, y + 7, X(r[1]), "N3");
@@ -182,7 +179,7 @@
     for (let r = 0; r <= 9; r++) s += T(x(r), 578, r || "start", "ax mid");
     s += T((x(0) + x(9)) / 2, 608, "evolution round", "s mid") + T(0, 30, "goodput", "s");
     const dot = (r, v, c, t) => C(x(r), y(v), 8, c + " dot", t);
-    s += C(x(0), y(.563), 8, "f-sl dot", "Best swept flags: 0.563") + T(x(0) - 4, y(.563) + 32, "0.563", "v") + T(x(0) - 4, y(.563) + 52, "tuned flags", "s");
+    s += C(x(0), y(.563), 8, "f-sl dot", "Tuned flags: 0.563") + T(x(0) - 4, y(.563) + 32, "0.563", "v") + T(x(0) - 4, y(.563) + 52, "tuned flags", "s");
     s += step(1, P(stair([[x(0) + 9, y(.563)], [x(1), y(.752)], [x(2), y(.8)]]), "ln vm t3") + dot(1, .752, "f-vm", "Round 1: 0.752") + dot(2, .8, "f-vm", "Round 2: 0.800") + T(x(1) - 14, y(.752) - 14, "0.752", "v end") + T(x(2) - 12, y(.8) - 14, "0.800", "v end") + T(x(1) + 14, y(.752) + 30, "faster prefill", "b") + T(x(1) + 14, y(.752) + 52, "and decode", "b") + T(x(1) + 14, y(.752) + 74, "kernels", "b"));
     const rx = x(2.5);
     s += step(2, P(`M${rx} 60V548`, "ln sk dash") + R(rx - 70, 18, 226, 34, "bx sk", 17) + T(rx + 43, 40, "simulator re-calibrated", "h2 mid"));
@@ -197,7 +194,7 @@
   /* ---------- S16 ---------- */
   FIG.ladder = () => {
     const g = k => [A[k].geo[0][0], A[k].geo[1][0]];
-    const L = [["Best swept", "swept", "f-sl", "32-trial flag sweep", ""], ["SA-HW", "sahw", "f-sl", "one agent,", "real GPUs only"], ["SA+SE", "sa", "f-sk o60", "+ simulator", "and verifier"], ["Bo4+SE", "bo4", "f-tl", "+ three more", "parallel tries"], ["ServeEvolve", "se", "f-cb", "+ rounds that", "build on each other"]];
+    const L = [["Tuned flags", "swept", "f-sl", "(Best swept, 1.00×)", "32-trial sweep"], ["HW-only agent", "sahw", "f-sl", "(SA-HW)", "no simulator"], ["1-round + sim", "sa", "f-sk o60", "(SA+SE)", "one session"], ["Best-of-4", "bo4", "f-tl", "(Bo4+SE, 1-round)", "four sessions"], ["ServeEvolve", "se", "f-cb", "(multi-round)", "with ledger memory"]];
     const y = lin(.96, 1.4, 470, 46), cw = 132;
     let s = G(R(0, 4, 14, 14, "f-cb", 3) + T(22, 16, "optimization traces", "b") + C(204, 11, 6.5, "ring ink") + T(220, 16, "held-out traces", "b"));
     [1, 1.1, 1.2, 1.3].forEach(v => { s += P(`M0 ${n1(y(v))}H660`, v === 1 ? "base" : "grid"); });
@@ -214,11 +211,11 @@
   FIG.score = svg => {
     const k = +(svg.dataset.split || 0), keys = ["chat", "rl", "turn", "batch"], ratio = [S.normOpt.se.m, S.normHeldSe.m][k], x = lin(.96, 1.7, 284, 660);
     const gain = ["higher is better", "tok/s, higher is better", "s, lower is better", "s, lower is better"];
-    let s = T(0, 16, k ? "Fresh traces the search never saw" : "The traces the search ran on", "s") + T(284, 16, "speedup over Best swept", "s") + P("M0 30H740", "heavy");
+    let s = T(0, 16, k ? "Fresh traces the search never saw" : "The traces the search ran on", "s") + T(284, 16, "speedup over tuned flags", "s") + P("M0 30H740", "heavy");
     keys.forEach((t, i) => {
       const y = 38 + i * 84, d = SE.tasks[t], b = A.swept[t][k][0], v = A.se[t][k][0], cut = k === 1 && t === "batch";
-      s += T(0, y + 26, d.name, "h2") + T(0, y + 50, num(b, d.dp) + " → " + num(v, d.dp), "v") + T(0, y + 70, gain[i] + (cut ? ", one seed at 1.0×" : ""), "x");
-      s += barH(285, y + 22, x(ratio[i]) - 285, 24, "f-cb", `${d.name}, ${k ? "held-out" : "optimization"}\nBest swept ${num(b, d.dp)}, ServeEvolve ${num(v, d.dp)} ± ${num(A.se[t][k][1], d.dp)}\n${X(ratio[i])} mean of per-seed speedups`) + T(x(ratio[i]) + 12, y + 43, X(ratio[i]), "N3");
+      s += T(0, y + 26, NAME[t], "h2") + T(0, y + 50, num(b, d.dp) + " → " + num(v, d.dp), "v") + T(0, y + 70, gain[i] + (cut ? ", one seed at 1.0×" : ""), "x");
+      s += barH(285, y + 22, x(ratio[i]) - 285, 24, "f-cb", `${NAME[t]}, ${k ? "held-out" : "optimization"}\nTuned flags ${num(b, d.dp)}, ServeEvolve ${num(v, d.dp)} ± ${num(A.se[t][k][1], d.dp)}\n${X(ratio[i])} mean of per-seed speedups`) + T(x(ratio[i]) + 12, y + 43, X(ratio[i]), "N3");
       if (i < 3) s += P(`M0 ${y + 80}H740`, "grid");
     });
     s += P("M284 38V366", "base");
@@ -228,7 +225,7 @@
   /* ---------- S17 ---------- */
   FIG.codeflag = () => {
     const f = SE.codeFlag.flag[1], c = SE.codeFlag.code[1], j = SE.codeFlag.joint[1], p = f * c, x = lin(1, 1.62, 0, 600);
-    const rows = [["Evolved flags on stock code", f, "f-sl"], ["Evolved code with the swept flags", c, "f-cb"]];
+    const rows = [["Evolved flags on stock code", f, "f-sl"], ["Evolved code with the tuned flags", c, "f-cb"]];
     let s = P("M0 8V392", "base");
     rows.forEach((r, i) => { const y = 4 + i * 92; s += T(14, y + 22, r[0], "b") + barH(1, y + 34, x(r[1]), 24, r[2], `${r[0]}: ${X(r[1], 3)}`) + T(x(r[1]) + 14, y + 54, X(r[1], 3), "N3"); });
     s += T(14, 210, "If the two gains simply multiplied", "b") + `<rect x="1" y="222" width="${n1(x(p))}" height="24" rx="3" class="bx w dash" style="stroke:var(--mut)"/>` + T(x(p) + 14, 242, X(p, 3), "N3");
@@ -237,7 +234,7 @@
     return s;
   };
   FIG.commits = () => {
-    const rows = [["GEMM and runtime", 37, "f-vm", "matrix kernels, collectives, graph capture"], ["GDN and attention", 16, "f-vm", "Split-KV, decode-tail split"], ["Scheduling and admission", 10, "f-cb", "deferral, parking, sibling dedup"], ["KV and Mamba cache", 3, "f-cb", "tool-call pinning, lazy slots"]];
+    const rows = [["GEMM and runtime", 37, "f-vm", "matrix kernels, collectives, graph capture"], ["Attention kernels", 16, "f-vm", "linear and standard attention"], ["Scheduling and admission", 10, "f-cb", "deferral, parking, sibling dedup"], ["KV and state cache", 3, "f-cb", "tool-call pinning, lazy state slots"]];
     const x = lin(0, 37, 0, 318);
     let s = "";
     rows.forEach((r, i) => { const y = i * 70; s += T(0, y + 24, r[0], "h2") + T(0, y + 46, r[3], "x") + barH(292, y + 12, x(r[1]), 24, r[2], `${r[0]}: ${r[1]} of 66 commits`) + T(292 + x(r[1]) + 12, y + 33, r[1], "N3") + T(292 + x(r[1]) + (r[1] > 9 ? 50 : 36), y + 32, Math.round(r[1] / .66) + "%", "s"); });
@@ -250,10 +247,10 @@
     const rows = [
       ["Without diagnosis", "No probes or root-cause report.", "Agents guess where to edit, and chat's", "mixed bottlenecks punish that the most.", 90, 35, "0.594", "4,471"],
       ["Without the ledger", "No memory across rounds.", "RL's gains stack over seven to nine commits,", "so repeating dead ends costs the most.", 26, 67, "0.786", "3,856"],
-      ["Without calibration", "A static roofline instead of a fitted model.", "Batch shapes are misranked,", "which RL is most sensitive to.", 9, 35, "0.836", "4,457"]
+      ["Without calibration", "A static cost model, not the fitted predictor.", "Batch shapes are misranked,", "which RL is most sensitive to.", 9, 35, "0.836", "4,457"]
     ];
     const bx = 470, x = lin(0, 100, 0, 690);
-    let s = R(bx, 4, 14, 14, "f-cb", 3) + T(bx + 22, 17, "Mooncake Chat", "b") + R(bx + 160, 4, 14, 14, "f-vm", 3) + T(bx + 182, 17, "GRPO RL", "b") + T(1456, 17, "score without it (full system)", "s end") + P("M0 34H1456", "heavy");
+    let s = R(bx, 4, 14, 14, "f-cb", 3) + T(bx + 22, 17, NAME.chat, "b") + R(bx + 160, 4, 14, 14, "f-vm", 3) + T(bx + 182, 17, NAME.rl, "b") + T(1456, 17, "score without it (full system)", "s end") + P("M0 34H1456", "heavy");
     rows.forEach((r, i) => {
       const y = 48 + i * 188;
       s += T(0, y + 48, r[0], "sf") + T(0, y + 80, r[1], "b") + T(0, y + 108, r[2], "s") + T(0, y + 129, r[3], "s");
@@ -264,36 +261,69 @@
     return s + P(`M${bx} 48V598`, "base");
   };
 
-  /* ---------- S19 ---------- */
+  /* ---------- S19: one stacked bar with its parts listed below ---------- */
+  const stack = (parts, w) => {
+    const all = parts.reduce((a, p) => a + p.v, 0), pos = [];
+    let at = 0, bar = "", list = "";
+    parts.forEach(p => { pos.push(at); at += p.v / all * w; });
+    parts.forEach((p, i) => {
+      const x0 = pos[i], x1 = i < parts.length - 1 ? pos[i + 1] - 2 : w, y = 62 + i * 46;
+      bar += R(Math.min(x0, w - 3), 0, Math.max(3, x1 - x0), 40, p.c, 3, `${p.n}: ${p.k ? p.k + ", " : ""}${p.s}`);
+      list += R(0, y, 14, 14, p.c, 3) + T(26, y + 13, p.n, "b", 'style="font-size:17px"') + (p.k ? T(w - 84, y + 15, p.k, "N3 end") + T(w, y + 13, p.s, "s end", 'style="font-size:17px"') : T(w, y + 15, p.s, "N3 end")) + (i < parts.length - 1 ? P(`M0 ${y + 30}H${w}`, "grid") : "");
+    });
+    return G(bar, 'class="gx"') + list;
+  };
   FIG.cost = () => {
-    const x = lin(0, 404.3, 0, 424);
-    const p = S.pareto.points.find(d => d.label === "P=3");
-    const rows = [["On-demand GPUs", "$279", "69%", "f-vm"], ["LLM tokens", "$125", "31%", "f-sl"], ["CPU simulation", "<$1", "0.2%", "f-sk"]];
-    let s = G(R(0, 0, x(p.cGpu) - 1, 44, "f-vm", 4, "On-demand GPUs: $279") + R(x(p.cGpu) + 1, 0, x(p.cLlm) - 3, 44, "f-sl", 4, "LLM tokens: $125") + R(421, 0, 3, 44, "f-sk", 1, "CPU simulation: under $1"), 'class="gx"');
-    rows.forEach((r, i) => { const y = 84 + i * 56; s += R(0, y, 14, 14, r[3], 3) + T(24, y + 13, r[0], "b", 'style="font-size:18px"') + T(330, y + 14, r[1], "N3 end") + T(424, y + 13, r[2], "s end", 'style="font-size:17px"') + (i < 2 ? P(`M0 ${y + 34}H424`, "grid") : ""); });
+    const p = S.pareto.points.find(d => d.label === "P=3"), all = p.cGpu + p.cLlm + p.cCpu, pc = v => v / all * 100;
+    return stack([{ n: "On-demand GPUs", v: p.cGpu, k: "$" + Math.round(p.cGpu), s: Math.round(pc(p.cGpu)) + "%", c: "f-vm" }, { n: "LLM tokens", v: p.cLlm, k: "$" + Math.round(p.cLlm), s: Math.round(pc(p.cLlm)) + "%", c: "f-sl" }, { n: "CPU simulation", v: p.cCpu, k: "<$1", s: pc(p.cCpu).toFixed(1) + "%", c: "f-sk" }], 680);
+  };
+  FIG.gpuh = () => {
+    const v = SE.resources[0].parts.map(p => p.v);
+    return stack([["Paired replays and online re-calibration", v[0] + v[1], "f-vm"], ["Brief Stage 3 kernel checks", v[2], "f-vm o60"], ["Initial calibration, profiling, and smoke tests", v[3], "f-vm o30"]].map(r => ({ n: r[0], v: r[1], s: r[1].toFixed(1) + "%", c: r[2] })), 680);
+  };
+  FIG.patience = () => {
+    const at = l => S.pareto.points.find(d => d.label === l), x = lin(0, 450, 0, 340), bx = 168;
+    let s = T(0, 16, "Stopping rule", "s") + T(bx, 16, "mean spend per run", "s") + T(680, 16, "held-out speedup", "s end") + P("M0 28H680", "heavy");
+    [["P = 1", "P=1"], ["P = 2", "P=2"], ["P = 3 (default)", "P=3"], ["24 h, no halt", "24h"]].forEach((r, i) => {
+      const d = at(r[1]), y = 32 + i * 49, on = r[1] === "P=3";
+      if (on) s += R(0, y, 680, 46, "zn cb", 3);
+      s += T(10, y + 29, r[0], on ? "h2" : "b", 'style="font-size:17px"') + barH(bx, y + 12, x(d.usd), 22, on ? "f-cb" : "f-sl", `${r[0]}: $${Math.round(d.usd)}, ${X(d.opt)} optimization, ${X(d.held)} held-out, ${d.pass} runs pass`) + T(bx + x(d.usd) + 12, y + 30, "$" + Math.round(d.usd), "v") + T(668, y + 32, X(d.held), "N3 end");
+      if (i < 3) s += P(`M0 ${y + 47.5}H680`, "grid");
+    });
     return s;
   };
+
+  /* ---------- S20: the circled numbers match the three steps below the chart ---------- */
   FIG.drift = () => {
-    const D = S.slo, U = S.surge;
+    const D = S.slo, U = S.surge, W = 690, yb = 372;
     const panel = (x0, title, sub, vals) => {
-      const y = lin(0, .9, 490, 120), bw = 84, gap = 116;
-      let s = T(x0, 24, title, "h") + T(x0, 50, sub, "s") + P(`M${x0} 490H${x0 + 444}`, "base");
-      s += P(`M${x0} ${n1(y(.864))}H${x0 + 444}`, "ref") + T(x0, y(.864) - 10, "before the change: 0.864", "s");
+      const y = lin(0, .9, yb, 92), bw = 128, gap = (W - 12 - bw) / 3;
+      let g = T(x0, 22, title, "h") + T(x0, 47, sub, "b") + P(`M${x0} ${yb}H${x0 + W}`, "base");
+      g += P(`M${x0} ${n1(y(.864))}H${x0 + W}`, "ref") + T(x0, y(.864) - 9, "before the change: 0.864", "s");
       vals.forEach((v, i) => {
-        const bx = x0 + 6 + i * gap;
-        s += barV(bx, y(v[0]), bw, 490 - y(v[0]), v[1], v[5]) + T(bx + bw / 2, y(v[0]) + (v[0] > .7 ? 30 : -12), v[0].toFixed(3), v[0] > .7 ? "on mid" : "v mid", 'style="font-size:20px"');
-        s += T(bx + bw / 2, 516, v[2], "b mid") + T(bx + bw / 2, 537, v[3], "b mid") + T(bx + bw / 2, 566, v[4], "h2 mid");
+        const bx = x0 + 6 + i * gap, m = bx + bw / 2, inside = v[0] > .5;
+        g += barV(bx, y(v[0]), bw, yb - y(v[0]), v[1], v[5]) + T(m, y(v[0]) + (inside ? 34 : -12), v[0].toFixed(3), i > 1 ? "on mid" : "v mid", 'style="font-size:24px"');
+        g += C(m, yb + 24, 12, "f-ink") + T(m, yb + 29.5, Math.min(i + 1, 3), "on mid", 'style="font-size:15px"') + T(m, yb + 58, v[2], "b mid") + T(m, yb + 81, v[3], v[4] ? "h2 mid" : "b mid");
       });
-      return s;
+      return g;
     };
     return panel(0, "Latency targets tightened", "first token 3 s to 2 s, per token 60 ms to 30 ms", [
-      [D.base.reswept, "f-sl", "flags", "re-swept", "", "Best flags after a new sweep: 0.304"], [D.start[0], "f-cb o45", "inherited", "commits", "$0", "Old commits, no new search: 0.615"], [D.p1.score, "f-cb o80", "early", "stop", "$" + D.p1.usd, `Early stop: ${D.p1.score} after ${D.p1.wall} h`], [D.final[0], "f-cb", "full", "search", "$" + D.usd, `Full warm restart: ${D.final[0]} after ${D.wall} h`]
-    ]) + panel(524, "Traffic doubles", "2× arrival rate, same latency targets", [
-      [U.base.prior, "f-sl", "flags", "as before", "", "Prior best flags: 0.013"], [U.start[0], "f-cb o45", "inherited", "commits", "$0", "Old commits, no new search: 0.555"], [U.p1.score, "f-cb o80", "early", "stop", "$" + U.p1.usd, `Early stop: ${U.p1.score} after ${U.p1.wall} h`], [U.final[0], "f-cb", "full", "search", "$" + U.usd, `Full warm restart: ${U.final[0]} after ${U.wall} h`]
-    ]) + T(0, 598, "Goodput on Mooncake Chat. Early stop: the search ends after its first round that adds nothing beyond noise.", "s");
+      [D.base.reswept, "f-sl", "tuned flags,", "re-swept", 0, "Best flags after a new sweep: 0.304"], [D.start[0], "f-cb o45", "inherited commits", "$0", 1, "Earlier commits, no new search: 0.615"], [D.p1.score, "f-cb o80", "early stop", "$" + D.p1.usd, 1, `Early stop: ${D.p1.score} after ${D.p1.wall} h`], [D.final[0], "f-cb", "full run", "$" + D.usd, 1, `Full warm restart: ${D.final[0]} after ${D.wall} h`]
+    ]) + panel(1456 - W, "Traffic doubles", "2× arrival rate, same latency targets", [
+      [U.base.prior, "f-sl", "tuned flags,", "as before", 0, "Earlier tuned flags: 0.013"], [U.start[0], "f-cb o45", "inherited commits", "$0", 1, "Earlier commits, no new search: 0.555"], [U.p1.score, "f-cb o80", "early stop", "$" + U.p1.usd, 1, `Early stop: ${U.p1.score} after ${U.p1.wall} h`], [U.final[0], "f-cb", "full run", "$" + U.usd, 1, `Full warm restart: ${U.final[0]} after ${U.wall} h`]
+    ]);
   };
 
   /* ---------- backup ---------- */
+  /* B2: branches still alive after each stage */
+  FIG.funnel = () => {
+    const ST = [[358, "explored", "103 rounds", "f-sl"], [198, "after Stage 3", "160 screened out", "f-sk"], [131, "after Stage 4a", "67 rejected", "f-sk"], [115, "after Stage 4b", "4 failed, 12 skipped", "f-vm"], [66, "promoted", "49 rejected in replay", "f-tl"]];
+    const cw = 297, w = lin(0, 358, 0, 250);
+    return ST.map((r, i) => {
+      const x = i * cw;
+      return R(x, 4, 250, 14, "zn t", 3) + R(x, 4, w(r[0]), 14, r[3] + " gx", 3, `${r[0]} branches left (${(r[0] / 3.58).toFixed(1)}%)`) + T(x, 50, r[0], "N3") + T(x + 56, 40, r[1], "h2") + T(x + 56, 60, r[2], "s") + (i ? P(`M${x - 40} 11H${x - 10}`, "ln", 'marker-end="url(#a-ink)"') : "");
+    }).join("");
+  };
   FIG.turns = () => {
     const x = lin(0, 75, 0, 560);
     let s = P("M0 176H560", "axis");
@@ -324,8 +354,8 @@
     let s = frame({ x, y, x0, x1, yb, yt: [1, 1.1, 1.2, 1.3, 1.4], xt: [0, 100, 200, 300, 400] });
     const b = p.bo4;
     s += P(line([[x(0), y(1)], ...p.points.map(d => [x(d.usd), y(d.opt)])]), "ln cb t3 wp");
-    s += P(`M${n1(x(b.usd - b.usdSd))} ${n1(y(b.score))}H${n1(x(b.usd + b.usdSd))}`, "ln tl") + C(x(b.usd), y(b.score), 9, "f-tl dot", `Bo4+SE: ${X(b.score)} for $267 ± $121`) + T(x(b.usd) - 4, y(b.score) - 40, "Bo4+SE", "h2 mid") + T(x(b.usd) - 4, y(b.score) - 19, "1.29×, $267", "s mid");
-    s += C(x(p.sa.usd), y(p.sa.score), 9, "f-sk dot", `SA+SE: ${X(p.sa.score)} for $78`) + T(x(p.sa.usd), y(p.sa.score) - 40, "SA+SE", "h2 mid") + T(x(p.sa.usd), y(p.sa.score) - 19, "1.19×, $78", "s mid");
+    s += P(`M${n1(x(b.usd - b.usdSd))} ${n1(y(b.score))}H${n1(x(b.usd + b.usdSd))}`, "ln tl") + C(x(b.usd), y(b.score), 9, "f-tl dot", `Best-of-4 (Bo4+SE): ${X(b.score)} for $267 ± $121`) + T(x(b.usd) + 8, y(b.score) - 36, "Best-of-4 (Bo4+SE)", "h2 end") + T(x(b.usd) + 8, y(b.score) - 15, "1.29×, $267", "s end");
+    s += C(x(p.sa.usd), y(p.sa.score), 9, "f-sk dot", `1-round (SA+SE): ${X(p.sa.score)} for $78`) + T(x(p.sa.usd), y(p.sa.score) - 40, "1-round (SA+SE)", "h2 mid") + T(x(p.sa.usd), y(p.sa.score) - 19, "1.19×, $78", "s mid");
     [["P=1", 0, 32, "mid"], ["P=2", -16, -30, "end"], ["P=3", 4, -38, "mid"]].forEach(([l, dx, dy, a]) => { const d = at(l); s += C(x(d.usd), y(d.opt), l === "P=3" ? 10 : 8, "f-cb dot", `ServeEvolve at ${l}: ${X(d.opt)} optimization, ${X(d.held)} held-out, $${Math.round(d.usd)}`) + T(x(d.usd) + dx, y(d.opt) + dy, l, "h2 " + a) + T(x(d.usd) + dx, y(d.opt) + dy + 21, `${X(d.opt)}, $${Math.round(d.usd)}`, "s " + a); });
     s += T(x1, y(1.235), "P=4 and 5 reach the same score", "s end") + T(x1, y(1.235) + 20, "for at most $413", "s end");
     return s;
@@ -337,19 +367,19 @@
     const draw = (d, c) => { const pts = d.x.map((u, i) => [u, d.m[i]]).filter(q => q[0] <= B.cap); pts.push([B.cap, val(d, B.cap)]); return P(stair(pts.map(q => [x(q[0]), y(q[1])])), "ln t3 wp " + c); };
     s += draw(B.sweep, "mu") + draw(B.engram, "pl") + draw(B.sahw, "mu dash") + draw(B.sa, "sk dash") + draw(B.bo4, "tl") + draw(B.se, "cb");
     s += P(`M${n1(x(300))} 24V${yb}`, "ref");
-    [["ServeEvolve", B.se, "f-cb"], ["Bo4+SE", B.bo4, "f-tl"]].forEach(([n, d, c]) => { const v = val(d, 300); s += C(x(300), y(v), 7, c + " dot", `${n} at $300: ${X(v)}`); });
+    [["ServeEvolve", B.se, "f-cb"], ["Best-of-4", B.bo4, "f-tl"]].forEach(([n, d, c]) => { const v = val(d, 300); s += C(x(300), y(v), 7, c + " dot", `${n} at $300: ${X(v)}`); });
     s += T(x(300) - 12, y(val(B.se, 300)) - 12, X(val(B.se, 300)) + " at $300", "v end") + T(x(300) + 12, y(val(B.bo4, 300)) + 26, X(val(B.bo4, 300)), "v");
-    s += T(x1, y(val(B.se, 449)) + 46, "ServeEvolve", "h2 end halo") + T(x1, y(val(B.bo4, 449)) + 24, "Bo4+SE", "h2 end halo") + T(x1, y(val(B.sa, 449)) + 24, "SA+SE", "h2 end halo") + T(x1, y(val(B.sahw, 449)) - 9, "SA-HW", "s end halo") + T(x1, y(val(B.engram, 449)) + 22, "Engram", "s end halo") + T(x(90), y(.945) + 24, "24h Flag Sweep", "s halo");
+    s += T(x1, y(val(B.se, 449)) + 44, "ServeEvolve", "h2 end halo") + T(x1, y(val(B.bo4, 449)) - 9, "Best-of-4 (Bo4+SE)", "h2 end halo") + T(x1, y(val(B.sa, 449)) + 24, "1-round (SA+SE)", "h2 end halo") + T(x1, y(val(B.sahw, 449)) - 9, "HW-only agent (SA-HW)", "s end halo") + T(x1, y(val(B.engram, 449)) + 22, "Simulator-only (Engram)", "s end halo") + T(x(90), y(.945) + 24, "24 h flag sweep", "s halo");
     return s;
   };
   FIG.gh200 = () => {
     const x = lin(1, 1.4, 320, 700), bx = 850, bw = 420;
-    let s = T(320, 18, "speedup over Best swept", "s") + R(bx, 5, 14, 14, "f-cb", 3) + T(bx + 22, 18, "gain from control plane", "b") + R(bx + 214, 5, 14, 14, "f-vm", 3) + T(bx + 236, 18, "gain from data plane", "b") + T(1456, 18, "GPU node-h", "s end") + P("M0 34H1456", "heavy");
-    const why = { rl: ["GRPO RL", "Sibling dedup and recurrent", "save points one step earlier"], turn: ["Coding Turn", "FlashAttention-3 for prefill,", "no hidden CPU-GPU syncs"] };
+    let s = T(320, 18, "speedup over tuned flags", "s") + R(bx, 5, 14, 14, "f-cb", 3) + T(bx + 22, 18, "gain from control plane", "b") + R(bx + 214, 5, 14, 14, "f-vm", 3) + T(bx + 236, 18, "gain from data plane", "b") + T(1456, 18, "GPU node-h", "s end") + P("M0 34H1456", "heavy");
+    const why = { rl: [NAME.rl, "Sibling dedup and recurrent", "save points one step earlier"], turn: [NAME.turn, "FlashAttention-3 for prefill,", "no hidden CPU-GPU syncs"] };
     SE.gh200.seeds.forEach((d, i) => {
       const y = 46 + i * 84 + (i > 2 ? 14 : 0), t = SE.tasks[d.task];
       if (d.seed === 0) s += T(0, y + 42, why[d.task][0], "sf") + T(0, y + 76, why[d.task][1], "s") + T(0, y + 97, why[d.task][2], "s");
-      s += barH(321, y + 22, Math.max(5, x(d.x) - 320), 24, "f-sl", `${t.name} seed ${d.seed}: ${X(d.x)} in ${d.rounds} rounds`) + T(x(d.x) + 14, y + 43, X(d.x), "N3") + T(820, y + 40, num(d.v, t.dp) + " " + t.unit, "b end");
+      s += barH(321, y + 22, Math.max(5, x(d.x) - 320), 24, "f-sl", `${NAME[d.task]} seed ${d.seed}: ${X(d.x)} in ${d.rounds} rounds`) + T(x(d.x) + 14, y + 43, X(d.x), "N3") + T(820, y + 40, num(d.v, t.dp) + " " + t.unit, "b end");
       const w = d.ctrl / 100 * bw;
       s += G((w > 1 ? R(bx, y + 18, w - (d.data ? 1 : 0), 32, "f-cb", 3, `Control plane: ${d.ctrl}% of the gain`) : "") + (d.data ? R(bx + w + 1, y + 18, bw - w - 1, 32, "f-vm", 3, `Data plane: ${d.data}% of the gain`) : ""), 'class="gx"');
       if (d.ctrl > 20) s += T(bx + 12, y + 40, d.ctrl + "%", "on"); if (d.data > 20) s += T(bx + bw - 12, y + 40, d.data + "%", "on end");
@@ -360,7 +390,7 @@
     return s;
   };
   FIG.matrix = () => {
-    const cases = [["A1", "Unpaced 16K prefill chunks", "Chat"], ["A2", "Recurrent-state pool too small", "RL"], ["A3", "GPU time spread over many kernels", "RL"], ["A4", "Decode time spread over many kernels", "Coding Turn"], ["B1", "Quadratic queue scan", "RL"], ["B2", "Eviction order inverted", "Coding Turn"], ["B3", "Redundant IPC and detokenizing", "Coding Batch"], ["B4", "Graph capture capped at 4 requests", "Chat"], ["C1", "Saturated, nothing to fix", "Chat"], ["C2", "Saturated, nothing to fix", "Chat"], ["C3", "Saturated, nothing to fix", "Coding"], ["C4", "Saturated, nothing to fix", "Coding"]];
+    const cases = [["A1", "Unpaced 16K prefill chunks", "Chat"], ["A2", "Recurrent-state pool too small", "RL"], ["A3", "GPU time spread over many kernels", "RL"], ["A4", "Decode time spread over many kernels", "Coding Turn"], ["B1", "Quadratic queue scan", "RL"], ["B2", "Eviction order inverted", "Coding Turn"], ["B3", "Redundant inter-process messaging and detokenizing", "Coding Batch"], ["B4", "Graph capture capped at 4 requests", "Chat"], ["C1", "Saturated, nothing to fix", "Chat"], ["C2", "Saturated, nothing to fix", "Chat"], ["C3", "Saturated, nothing to fix", "Coding"], ["C4", "Saturated, nothing to fix", "Coding"]];
     const M = [["Probes only", "largest single probe wins", [3, 3, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3]], ["Source reading only", "one agent, no probes", [3, 3, 0, 0, 3, 3, 0, 1, 3, 3, 3, 3]], ["ServeEvolve", "probes and source reading", [3, 3, 0, 1, 3, 3, 1, 3, 3, 3, 3, 3]]];
     const x0 = 268, cw = 85, cx = i => x0 + i * cw + (i > 3 ? 12 : 0) + (i > 7 ? 12 : 0) + cw / 2;
     let s = "";
@@ -380,7 +410,7 @@
     s += P("M0 384H1456", "hair");
     const note = (x, k, t, l) => T(x, 424, k, "h2") + T(x, 450, t, "b") + l.map((q, i) => T(x, 476 + i * 22, q, "s")).join("");
     s += note(0, "A3, A4", "Compute spread over many kernels", ["With flags already tuned, the remaining gain is split", "across four kernel families, so no single one stands out."]);
-    s += note(500, "B3", "Redundant IPC and detokenizing", ["It finds the right files in 3 of 3 seeds, but twice", "files the fix under the control plane."]);
+    s += note(500, "B3", "Redundant inter-process messaging and detokenizing", ["It finds the right files in 3 of 3 seeds, but twice", "files the fix under the control plane."]);
     s += note(1000, "Why misses are affordable", "Each round still places four bets", ["Picks #2 to #4 supply 61% of promoted commits,", "and the ledger records what failed."]);
     return s;
   };
@@ -390,7 +420,7 @@
   const RX = new RegExp(`(#.*$)|("[^"]*")|\\b(${KW})\\b|\\b(\\d+(?:\\.\\d+)?(?:e-?\\d+)?)\\b`, "g");
   const hl = t => { let o = "", i = 0, m; RX.lastIndex = 0; while ((m = RX.exec(t))) { o += esc(t.slice(i, m.index)); const k = m[1] ? "c" : m[2] ? "s" : m[3] ? "k" : "n"; o += `<span class="tk-${k}">${esc(m[0])}</span>`; i = m.index + m[0].length; } return o + esc(t.slice(i)); };
   const HEAD = {
-    infinity: ["Batch-gated streaming loads and stores", "RL +142 tok/s"], pdl: ["One guard condition", "Coding Batch −57.8 s"], nvlink: ["Scale pull blocks, lift the cap", "RL +121 tok/s"], fa3: ["FA3 prefill and shifted save points", "Turn −26 s, RL +259 tok/s"],
+    infinity: ["Batch-gated streaming loads and stores", "RL +142 tok/s"], pdl: ["One guard condition", "Coding Batch −57.8 s"], nvlink: ["Scale pull blocks, lift the cap", "RL +121 tok/s"], fa3: ["FlashAttention-3 prefill, shifted save points", "Turn −26 s, RL +259 tok/s"],
     lpm: ["From an absolute check to a relative one", "RL +646 tok/s"], parking: ["Chunk parking, excerpt", "0.874 → 0.911"], pacer: ["Page-aware slot lookup", "Coding Batch −170.3 s"], ttl: ["Pin after a tool call, price recomputation", "Coding Turn −6.1 s"], overlap: ["A dedicated communication stream", "Coding Turn −6.2 s"], sync: ["Remove three implicit waits", "RL +198 tok/s"]
   };
   function drawDiff(el) {
