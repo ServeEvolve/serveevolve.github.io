@@ -280,7 +280,6 @@ kbd { display: inline-block; min-width: 1.7em; padding: .08em .42em; border: 1px
 .said { border-top: .15rem solid var(--c); padding-top: .7rem; }
 .said h3 { font: 500 1.625rem/1.2 var(--serif); letter-spacing: -.015em; }
 .said p { margin-top: .4rem; font-size: 1.0625rem; line-height: 1.45; color: var(--ink-2); }
-#s8 .body { gap: 1.7rem; }
 #s9 .body { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 1.5rem 3.5rem; }
 /* S9: three checks on one rail, cheapest first */
 .tiers { display: grid; gap: 1.1rem; }
