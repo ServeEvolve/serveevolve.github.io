@@ -16,10 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="slides.css?v=8">
-<script defer src="../assets/js/data.js?v=8"></script>
-<script defer src="figures.js?v=8"></script>
-<script defer src="slides.js?v=8"></script>
+<link rel="stylesheet" href="slides.css?v=9">
+<script defer src="../assets/js/data.js?v=9"></script>
+<script defer src="figures.js?v=9"></script>
+<script defer src="slides.js?v=9"></script>
 </head>
 <body>
 
@@ -323,7 +323,7 @@
 <section class="slide" id="s8" data-act="B">
   <div class="head"><h2>Stage 3: Simulator-Routed Parallel Exploration</h2><p>Each round explores up to four orthogonal hypotheses in isolated git worktrees on the cheapest capable test.</p></div>
   <div class="body"><div class="sx">
-    <svg class="fig" viewBox="0 0 1456 486" role="img" aria-label="A planner sends up to four orthogonal hypotheses, each in its own git worktree, down one of three lanes. Control-plane edits run a full-trace CPU simulation in 65 to 138 seconds on zero GPUs. Data-plane edits run a symmetric baseline, candidate, baseline GPU microbenchmark, or a bounded mini-replay: output tensors must match within rounding and L2 bounds, and the speedup must clear timing noise, at least 1.03 times on the operator and 1.001 times on the whole step. Cross-layer edits measure the step speedup on GPUs and use it to scale the simulated GPU steps on CPU.">
+    <svg class="fig" viewBox="0 0 1456 486" role="img" aria-label="A planner sends up to four orthogonal hypotheses, each in its own git worktree, down one of three lanes. Control-plane edits run a full-trace CPU simulation in 65 to 138 seconds on zero GPUs. Data-plane edits run a symmetric baseline, candidate, baseline GPU microbenchmark, or a bounded mini-replay: output tensors must match within rounding and L2 bounds, and the speedup must reach at least 1.03 times on the operator and 1.001 times on the whole step. Cross-layer edits measure the step speedup on GPUs and use it to scale the simulated GPU steps on CPU.">
       <rect class="bx p" x="1" y="162" width="216" height="154" rx="8"/><text class="h mid" x="109" y="210">Planner</text><text class="s mid" x="109" y="239">up to K = 4 orthogonal</text><text class="s mid" x="109" y="260">hypotheses, each in an</text><text class="s mid" x="109" y="281">isolated git worktree</text>
       <path class="ln cb" d="M217 226C258 226 232 57 278 57" marker-end="url(#a-cb)"/><path class="ln vm" d="M217 239H278" marker-end="url(#a-vm)"/><path class="ln tl" d="M217 252C258 252 232 427 278 427" marker-end="url(#a-tl)"/>
 
@@ -338,7 +338,7 @@
       <text class="h2" x="562" y="164">Symmetric GPU microbenchmark</text>
       <rect class="bx vm w" x="562" y="178" width="178" height="48" rx="5"/><text class="h2 mid" x="651" y="208">Base<tspan dy="4" font-size="12">1</tspan></text><path class="ln vm" d="M740 202H776" marker-end="url(#a-vm)"/><rect class="f-vm" x="780" y="178" width="178" height="48" rx="5"/><text class="on mid" x="869" y="208" style="font-size:17px">Candidate</text><path class="ln vm" d="M958 202H994" marker-end="url(#a-vm)"/><rect class="bx vm w" x="998" y="178" width="178" height="48" rx="5"/><text class="h2 mid" x="1087" y="208">Base<tspan dy="4" font-size="12">2</tspan></text>
       <text class="h2" x="562" y="262">Same output</text><text class="b" x="694" y="262">every element within rounding (ULP) and relative L2 bounds</text>
-      <text class="h2" x="562" y="292">Real speedup</text><text class="b" x="694" y="292">above timing noise (SNR), <tspan class="h2">S</tspan><tspan class="h2" dy="4" style="font-size:12px">op</tspan><tspan class="h2" dy="-4"> ≥ 1.03×</tspan> and <tspan class="h2">S</tspan><tspan class="h2" dy="4" style="font-size:12px">step</tspan><tspan class="h2" dy="-4"> ≥ 1.001×</tspan></text>
+      <text class="h2" x="562" y="292">Real speedup</text><text class="b" x="694" y="292"><tspan class="h2">S</tspan><tspan class="h2" dy="4" style="font-size:12px">op</tspan><tspan class="h2" dy="-4"> ≥ 1.03×</tspan> and <tspan class="h2">S</tspan><tspan class="h2" dy="4" style="font-size:12px">step</tspan><tspan class="h2" dy="-4"> ≥ 1.001×</tspan></text>
       <text class="s" x="562" y="326">S<tspan dy="4" style="font-size:11px">op</tspan><tspan dy="-4">: speedup of the edited operator. S</tspan><tspan dy="4" style="font-size:11px">step</tspan><tspan dy="-4">: projected speedup of the whole step.</tspan></text>
       <text class="N3" x="1224" y="216">Brief lease</text><text class="b" x="1224" y="242">on the target GPUs, or a</text><text class="b" x="1224" y="264">bounded mini-replay for</text><text class="b" x="1224" y="286">runtime and graph edits</text>
 
