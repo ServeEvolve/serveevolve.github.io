@@ -16,10 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="slides.css?v=14">
-<script defer src="../assets/js/data.js?v=14"></script>
-<script defer src="figures.js?v=14"></script>
-<script defer src="slides.js?v=14"></script>
+<link rel="stylesheet" href="slides.css?v=15">
+<script defer src="../assets/js/data.js?v=15"></script>
+<script defer src="figures.js?v=15"></script>
+<script defer src="slides.js?v=15"></script>
 </head>
 <body>
 
@@ -415,47 +415,6 @@
 </section>
 
 <section class="slide" id="s11" data-act="B">
-  <div class="head"><h2>Failure Modes Caught by Multi-Tier Verification</h2><p>Real candidates from the 12 MI300A runs that looked faster in isolation yet carried subtle races, noise, or drift.</p></div>
-  <div class="body">
-    <div class="case">
-      <h3><small>Coding Batch, custom parallel matmul kernel</small>A race between chiplets</h3>
-      <div class="sx"><svg class="fig" viewBox="0 0 430 206" role="img" aria-label="Three dies write partial sums that are still in their private L2 caches, while the completion counter in shared memory already reads done, so the reducing die reads stale data.">
-        <g><rect class="bx vm" x="1" y="1" width="94" height="66" rx="5"/><rect class="bx vm" x="103" y="1" width="94" height="66" rx="5"/><rect class="bx vm" x="205" y="1" width="94" height="66" rx="5"/><rect class="bx" x="335" y="1" width="94" height="66" rx="5"/></g>
-        <text class="h2 mid" x="48" y="27">die 0</text><text class="h2 mid" x="150" y="27">die 1</text><text class="h2 mid" x="252" y="27">die 2</text><text class="h2 mid" x="382" y="27">die 3</text>
-        <text class="x mid" x="48" y="50">own L2</text><text class="x mid" x="150" y="50">own L2</text><text class="x mid" x="252" y="50">own L2</text><text class="x mid" x="382" y="50">sums up</text>
-        <path class="ln bd dash" d="M48 67V132M150 67V132"/><path class="ln bd" d="M40 124l16 16M56 124l-16 16M142 124l16 16M158 124l-16 16"/><text class="b mid" x="99" y="104">data late</text>
-        <path class="ln" d="M252 67V148" marker-end="url(#a-ink)"/><text class="b" x="262" y="104">counter</text>
-        <path class="ln bd" d="M382 152V72" marker-end="url(#a-bd)"/>
-        <rect class="bx p" x="1" y="152" width="428" height="50" rx="5"/><text class="b" x="18" y="183">partial sums: <tspan class="c-bd" font-weight="600">stale</tspan></text><text class="b end" x="412" y="183">counter: <tspan font-weight="600">“all done”</tspan></text>
-      </svg></div>
-      <p>The kernel never forces data out of each die's L2 before it signals completion. Under load, the reducer can add up old values.</p>
-      <p class="by"><b>Caught by the reviewer agent at 0 GPU-s</b>It has no shell and never sees the speedup. It read the diff.</p>
-    </div>
-    <div class="case" data-step="1">
-      <h3><small>Coding Turn, rerouted AllReduce</small>A win that did not repeat</h3>
-      <div class="sx"><svg class="fig" viewBox="0 0 430 206" role="img" aria-label="Baseline 169.8 seconds. Run 1 measures 167.5 seconds, plus 3.6 sigma. Run 2 measures 173.0 seconds, minus 4.7 sigma.">
-        <text class="x" x="0" y="14">faster</text><path class="axis" d="M8 186V28" marker-end="url(#a-ink)"/><text class="x" x="0" y="204">mean turn delay</text>
-        <path class="ref" d="M20 100H430"/><text class="s" x="24" y="92">baseline 169.8 s</text>
-        <path class="ln tl" d="M196 100V60"/><circle class="f-tl dot" cx="196" cy="56" r="9"/><text class="N3" x="214" y="52">+3.6σ</text><text class="s" x="214" y="74">run 1: 167.5 s</text>
-        <path class="ln bd" d="M316 100V153"/><circle class="f-bd dot" cx="316" cy="157" r="9"/><text class="N3" x="334" y="154">−4.7σ</text><text class="s" x="334" y="176">run 2: 173.0 s</text>
-      </svg></div>
-      <p>A single replay would have shipped a slower engine. The second replay reversed the sign.</p>
-      <p class="by"><b>Caught by the confirmation replay</b>Promotion needs both runs, not the better one.</p>
-    </div>
-    <div class="case amber" data-step="2">
-      <h3><small>Coding Batch seed 0, passed every in-loop check</small>Wrong only under concurrency</h3>
-      <div class="sx"><svg class="fig" viewBox="0 0 430 206" role="img" aria-label="Log-probability drift. One request at a time: 0.0184. Many at once: 0.0417. Limit: 0.0336.">
-        <text class="b" x="0" y="16">One request at a time: 8 of 8 probes pass</text><rect class="f-tl gx" x="0" y="28" width="151" height="28" rx="4"/><text class="v" x="161" y="48">0.0184</text>
-        <text class="b" x="0" y="92">Many requests at once</text><rect class="f-bd gx" x="0" y="104" width="342" height="28" rx="4"/><text class="v" x="352" y="124">0.0417</text>
-        <path class="ref" d="M275.5 24V150"/><text class="v mid" x="275" y="172">limit 0.0336</text><text class="x mid" x="275" y="192">mean log-probability drift</text>
-      </svg></div>
-      <p>Fused collective and paged-attention kernels accumulate numerical drift only when concurrent requests share cache state.</p>
-      <p class="by"><b>Caught by the held-out concurrent stress check</b>The run falls back safely to tuned launch flags (1.0×).</p>
-    </div>
-  </div>
-</section>
-
-<section class="slide" id="s12" data-act="B">
   <div class="head"><h2>Stage 5: Online Re-Calibration, Ledger Memory, and Stopping</h2><p>How ServeEvolve compounds gains across rounds without stale models, repeated dead ends, or wasted GPU hours.</p></div>
   <div class="body">
     <div class="sx wide"><svg class="fig" viewBox="0 0 1456 204" role="img" aria-label="The closed loop. The simulator is re-calibrated, stages 2 to 4 diagnose, explore, and verify, every trial is appended to the ledger, and a stopping check asks whether headroom is left. If yes, the next round starts from re-calibration. If no, the search halts, and later drift in live traffic restarts it from the ledger.">
@@ -489,8 +448,73 @@
   </div>
 </section>
 
-<!-- ==================== Act C: what it discovered ==================== -->
+<!-- ==================== Act C: evaluation ==================== -->
+<section class="slide" id="s12" data-act="C">
+  <div class="head"><h2>End-to-End Performance on MI300A and GH200</h2><p>Evaluated on Qwen3.8-27B (SGLang) across four 4×MI300A tasks and two 4×GH200 tasks (3 seeds each).<br>Baseline (1.00×): Best Bayesian flag sweep per task.</p></div>
+  <div class="body">
+    <div class="sx"><svg class="fig" data-fig="ladder" viewBox="0 0 660 600" role="img" aria-label="Geomean speedup: tuned flags 1.00, hardware-only agent 1.03, one round with the simulator 1.19, best of four such sessions 1.29, ServeEvolve 1.35 on optimization traces and 1.36 held out."></svg></div>
+    <div class="col" data-step="1">
+      <div class="k-row"><h3 class="h3">ServeEvolve by task</h3><div class="seg" role="group" aria-label="Trace split" id="split-seg"><button type="button" aria-pressed="true" data-split="0">Optimization</button><button type="button" aria-pressed="false" data-split="1">Held-out</button></div></div>
+      <div class="sx"><svg class="fig" data-fig="score" viewBox="0 0 740 372" role="img" aria-label="Per-task results of tuned flags and ServeEvolve."></svg></div>
+      <div class="xfer" data-step="2"><b>1.25×</b><p>on 4×GH200. RL rises from 7,979 to 10,146 tok/s, and Coding Turn delay falls from 101.0 to 84.1 s.</p></div>
+    </div>
+  </div>
+</section>
+
 <section class="slide" id="s13" data-act="C">
+  <div class="head"><h2>Source-Code Contribution and Commit Breakdown</h2><p>Source-code edits drive most of the end-to-end gain, and they make flag changes worth more than on stock code.</p></div>
+  <div class="body cols">
+    <div class="col">
+      <h3 class="h3">RL throughput over tuned flags<small>Final commits replayed with only their flags, only their code, and both</small></h3>
+      <div class="sx"><svg class="fig" data-fig="codeflag" viewBox="0 0 700 400" role="img" aria-label="Evolved flags on stock code 1.196 times, evolved code with tuned flags 1.183 times, their product 1.415 times, both together 1.578 times."></svg></div>
+      <p class="note" style="font-size:1.0625rem"><b>Geomean over four tasks:</b> 1.04× from flags, 1.26× from code, 1.37× together.</p>
+    </div>
+    <div class="col">
+      <h3 class="h3">What the 66 promoted commits change<small>12 MI300A runs</small></h3>
+      <div class="sx"><svg class="fig" data-fig="commits" viewBox="0 0 700 290" role="img" aria-label="37 commits to GEMM and runtime, 16 to attention kernels, 10 to scheduling and admission, 3 to KV and state cache."></svg></div>
+      <dl class="strip">
+        <div><dt>88%</dt><dd>modify engine source, the rest are flags only</dd></div>
+        <div><dt>+9,938</dt><dd>lines added, 115 removed</dd></div>
+        <div><dt>22 of 66</dt><dd>add a mechanism the engine did not have</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s14" data-act="C">
+  <div class="head"><h2>Component Ablation Study</h2><p>Share of ServeEvolve's gain over tuned flags lost when removing counterfactual diagnosis, the ledger, or calibration.</p></div>
+  <div class="body"><div class="sx"><svg class="fig" data-fig="ablate" viewBox="0 0 1456 620" role="img" aria-label="Gain lost. Without diagnosis: Chat 90 percent, RL 35 percent. Without the ledger: Chat 26, RL 67. Without calibration: Chat 9, RL 35."></svg></div></div>
+</section>
+
+<section class="slide" id="s15" data-act="C">
+  <div class="head"><h2>Search Cost and Cluster Payback</h2><p>Mean incremental search cost across 12 MI300A runs at default stopping (P = 3), active GPU time breakdown, and cluster payback.</p></div>
+  <div class="body cols">
+    <div class="col">
+      <div class="blk"><h3 class="h3">Cost of one search: $404<small>Mean per run, 17.4 GPU node-hours</small></h3><div class="sx"><svg class="fig" data-fig="cost" viewBox="0 0 680 190" role="img" aria-label="Of 404 dollars, 279 go to on-demand GPUs, 125 to LLM tokens, and less than 1 to CPU simulation."></svg></div></div>
+      <div class="blk"><h3 class="h3">Where active GPU hours go<small>Same runs continued to 24 h, 17.7 node-hours each</small></h3><div class="sx"><svg class="fig" data-fig="gpuh" viewBox="0 0 680 190" role="img" aria-label="Active GPU time: 63.8 percent paired replays and online re-calibration, 28.0 percent brief Stage 3 kernel checks, 8.2 percent initial calibration, profiling, and smoke tests."></svg></div><p class="note">Zero GPU hours are held while the LLM writes code.</p></div>
+    </div>
+    <div class="col">
+      <div class="blk"><h3 class="h3">Payback on an 8-node (32-GPU) RL cluster<small>1.58× throughput saves 4.64 node-hours per hour of serving</small></h3>
+        <div class="pay"><p class="hero-n">3.8 h<small>to earn back the GPU spend</small></p><p class="hero-n">5.8 h<small>to earn back the total spend, LLM and CPU included</small></p></div></div>
+      <div class="blk"><h3 class="h3">When to stop: spend against held-out speedup<small>Search stops once the last P verified rounds add no clear gain</small></h3><div class="sx"><svg class="fig" data-fig="patience" viewBox="0 0 680 226" role="img" aria-label="P=1 spends 209 dollars for 1.22 times held-out. P=2 spends 374 dollars for 1.37 times. P=3, the default, spends 404 dollars for 1.36 times. Running the full 24 hours spends 413 dollars for 1.36 times."></svg></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s16" data-act="C">
+  <div class="head"><h2>Adapting to Live Workload and Latency Drift</h2><p>When live chat traffic or latency targets shift abruptly, static tuned flags collapse while warm restarts from the ledger recover goodput.</p></div>
+  <div class="body">
+    <div class="sx"><svg class="fig" data-fig="drift" viewBox="0 0 1456 462" role="img" aria-label="Goodput on Interactive Chat, 0.864 before either change. Tighter latency targets: re-swept flags 0.304, inherited commits 0.615, early stop 0.714 for 92 dollars, full run 0.784 for 383 dollars. Doubled traffic: tuned flags 0.013, inherited commits 0.555, early stop 0.803 for 148 dollars, full run 0.843 for 443 dollars."></svg></div>
+    <ol class="strip jumps">
+      <li><i>1</i><div><b>Static tuned flags collapse</b><p>to 0.304 under tighter targets, even after a new flag sweep, and to 0.013 under 2× traffic.</p></div></li>
+      <li><i>2</i><div><b>Inherited kernel commits cushion the drop</b><p>at t = 0 and $0 of new search: 0.615 and 0.555.</p></div></li>
+      <li><i>3</i><div><b>Warm-restarted evolution adapts scheduling</b><p>to 0.714 for $92 and 0.803 for $148 at early stop, or 0.784 and 0.843 with the full run.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ==================== Act D: case studies ==================== -->
+<section class="slide" id="s17" data-act="D">
   <div class="head"><h2>Case Study 1: Cross-Vendor Hardware Specialization</h2><p>With identical vendor-agnostic prompts, ServeEvolve adapts to AMD MI300A cache hierarchy and NVIDIA GH200 NVLink buffers.</p></div>
   <div class="body cols">
     <div class="col" data-panes>
@@ -542,7 +566,7 @@
   </div>
 </section>
 
-<section class="slide" id="s14" data-act="C" data-steps="1">
+<section class="slide" id="s18" data-act="D" data-steps="1">
   <div class="head"><h2>Case Study 2: Shared-Prefix Deduplication in RL</h2><p>Replacing a hardcoded <code>prefix_len &lt;= 32</code> guard with a relative uncached-tail check unlocks 8-way GRPO sibling reuse.</p></div>
   <div class="body">
     <div class="col">
@@ -564,7 +588,7 @@
   </div>
 </section>
 
-<section class="slide" id="s15" data-act="C">
+<section class="slide" id="s19" data-act="D">
   <div class="head"><h2>Case Study 3: Multi-Round Cross-Layer Co-Evolution</h2><p>Across nine rounds on Interactive Chat (4×MI300A), early kernel speedups trigger re-calibration and expose new scheduler bottlenecks.</p></div>
   <div class="body">
     <div class="sx"><svg class="fig" data-fig="relay" viewBox="0 0 890 620" role="img" aria-label="Goodput by round: start 0.563, round 1 0.752, round 2 0.800, then re-calibration; rounds 3 and 4 blocked; round 5 0.815; round 6 filtered; round 7 rejected on the second replay; round 8 0.874; round 9 0.911."></svg></div>
@@ -579,72 +603,8 @@
   </div>
 </section>
 
-<!-- ==================== Act D: results and open questions ==================== -->
-<section class="slide" id="s16" data-act="D">
-  <div class="head"><h2>End-to-End Performance on MI300A and GH200</h2><p>Evaluated on Qwen3.8-27B (SGLang) across four 4×MI300A tasks and two 4×GH200 tasks (3 seeds each).<br>Baseline (1.00×): Best Bayesian flag sweep per task.</p></div>
-  <div class="body">
-    <div class="sx"><svg class="fig" data-fig="ladder" viewBox="0 0 660 600" role="img" aria-label="Geomean speedup: tuned flags 1.00, hardware-only agent 1.03, one round with the simulator 1.19, best of four such sessions 1.29, ServeEvolve 1.35 on optimization traces and 1.36 held out."></svg></div>
-    <div class="col" data-step="1">
-      <div class="k-row"><h3 class="h3">ServeEvolve by task</h3><div class="seg" role="group" aria-label="Trace split" id="split-seg"><button type="button" aria-pressed="true" data-split="0">Optimization</button><button type="button" aria-pressed="false" data-split="1">Held-out</button></div></div>
-      <div class="sx"><svg class="fig" data-fig="score" viewBox="0 0 740 372" role="img" aria-label="Per-task results of tuned flags and ServeEvolve."></svg></div>
-      <div class="xfer" data-step="2"><b>1.25×</b><p>on 4×GH200. RL rises from 7,979 to 10,146 tok/s, and Coding Turn delay falls from 101.0 to 84.1 s.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="slide" id="s17" data-act="D">
-  <div class="head"><h2>Source-Code Contribution and Commit Breakdown</h2><p>Source-code edits drive most of the end-to-end gain, and they make flag changes worth more than on stock code.</p></div>
-  <div class="body cols">
-    <div class="col">
-      <h3 class="h3">RL throughput over tuned flags<small>Final commits replayed with only their flags, only their code, and both</small></h3>
-      <div class="sx"><svg class="fig" data-fig="codeflag" viewBox="0 0 700 400" role="img" aria-label="Evolved flags on stock code 1.196 times, evolved code with tuned flags 1.183 times, their product 1.415 times, both together 1.578 times."></svg></div>
-      <p class="note" style="font-size:1.0625rem"><b>Geomean over four tasks:</b> 1.04× from flags, 1.26× from code, 1.37× together.</p>
-    </div>
-    <div class="col">
-      <h3 class="h3">What the 66 promoted commits change<small>12 MI300A runs</small></h3>
-      <div class="sx"><svg class="fig" data-fig="commits" viewBox="0 0 700 290" role="img" aria-label="37 commits to GEMM and runtime, 16 to attention kernels, 10 to scheduling and admission, 3 to KV and state cache."></svg></div>
-      <dl class="strip">
-        <div><dt>88%</dt><dd>modify engine source, the rest are flags only</dd></div>
-        <div><dt>+9,938</dt><dd>lines added, 115 removed</dd></div>
-        <div><dt>22 of 66</dt><dd>add a mechanism the engine did not have</dd></div>
-      </dl>
-    </div>
-  </div>
-</section>
-
-<section class="slide" id="s18" data-act="D">
-  <div class="head"><h2>Component Ablation Study</h2><p>Share of ServeEvolve's gain over tuned flags lost when removing counterfactual diagnosis, the ledger, or calibration.</p></div>
-  <div class="body"><div class="sx"><svg class="fig" data-fig="ablate" viewBox="0 0 1456 620" role="img" aria-label="Gain lost. Without diagnosis: Chat 90 percent, RL 35 percent. Without the ledger: Chat 26, RL 67. Without calibration: Chat 9, RL 35."></svg></div></div>
-</section>
-
-<section class="slide" id="s19" data-act="D">
-  <div class="head"><h2>Search Cost and Cluster Payback</h2><p>Mean incremental search cost across 12 MI300A runs at default stopping (P = 3), active GPU time breakdown, and cluster payback.</p></div>
-  <div class="body cols">
-    <div class="col">
-      <div class="blk"><h3 class="h3">Cost of one search: $404<small>Mean per run, 17.4 GPU node-hours</small></h3><div class="sx"><svg class="fig" data-fig="cost" viewBox="0 0 680 190" role="img" aria-label="Of 404 dollars, 279 go to on-demand GPUs, 125 to LLM tokens, and less than 1 to CPU simulation."></svg></div></div>
-      <div class="blk"><h3 class="h3">Where active GPU hours go<small>Same runs continued to 24 h, 17.7 node-hours each</small></h3><div class="sx"><svg class="fig" data-fig="gpuh" viewBox="0 0 680 190" role="img" aria-label="Active GPU time: 63.8 percent paired replays and online re-calibration, 28.0 percent brief Stage 3 kernel checks, 8.2 percent initial calibration, profiling, and smoke tests."></svg></div><p class="note">Zero GPU hours are held while the LLM writes code.</p></div>
-    </div>
-    <div class="col">
-      <div class="blk"><h3 class="h3">Payback on an 8-node (32-GPU) RL cluster<small>1.58× throughput saves 4.64 node-hours per hour of serving</small></h3>
-        <div class="pay"><p class="hero-n">3.8 h<small>to earn back the GPU spend</small></p><p class="hero-n">5.8 h<small>to earn back the total spend, LLM and CPU included</small></p></div></div>
-      <div class="blk"><h3 class="h3">When to stop: spend against held-out speedup<small>Search stops once the last P verified rounds add no clear gain</small></h3><div class="sx"><svg class="fig" data-fig="patience" viewBox="0 0 680 226" role="img" aria-label="P=1 spends 209 dollars for 1.22 times held-out. P=2 spends 374 dollars for 1.37 times. P=3, the default, spends 404 dollars for 1.36 times. Running the full 24 hours spends 413 dollars for 1.36 times."></svg></div></div>
-    </div>
-  </div>
-</section>
-
-<section class="slide" id="s20" data-act="D">
-  <div class="head"><h2>Adapting to Live Workload and Latency Drift</h2><p>When live chat traffic or latency targets shift abruptly, static tuned flags collapse while warm restarts from the ledger recover goodput.</p></div>
-  <div class="body">
-    <div class="sx"><svg class="fig" data-fig="drift" viewBox="0 0 1456 462" role="img" aria-label="Goodput on Interactive Chat, 0.864 before either change. Tighter latency targets: re-swept flags 0.304, inherited commits 0.615, early stop 0.714 for 92 dollars, full run 0.784 for 383 dollars. Doubled traffic: tuned flags 0.013, inherited commits 0.555, early stop 0.803 for 148 dollars, full run 0.843 for 443 dollars."></svg></div>
-    <ol class="strip jumps">
-      <li><i>1</i><div><b>Static tuned flags collapse</b><p>to 0.304 under tighter targets, even after a new flag sweep, and to 0.013 under 2× traffic.</p></div></li>
-      <li><i>2</i><div><b>Inherited kernel commits cushion the drop</b><p>at t = 0 and $0 of new search: 0.615 and 0.555.</p></div></li>
-      <li><i>3</i><div><b>Warm-restarted evolution adapts scheduling</b><p>to 0.714 for $92 and 0.803 for $148 at early stop, or 0.784 and 0.843 with the full run.</p></div></li>
-    </ol>
-  </div>
-</section>
-
-<section class="slide" id="s21" data-act="D">
+<!-- ==================== Act E: discussion ==================== -->
+<section class="slide" id="s20" data-act="E">
   <div class="head"><h2>Limitations and Open Research Questions</h2></div>
   <div class="body cols">
     <div class="out"><h3>What we evaluated, and where it stops</h3>

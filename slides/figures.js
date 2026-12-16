@@ -92,7 +92,7 @@
     return s + P("M0 262H670", "grid") + '<text x="0" y="284" class="b"><tspan class="h2">max |Δ| = 0</tspan> over every output and state tensor, on all four shapes.</text>' + T(0, 306, "The branch edits only the decode kernel, yet the mixed shapes still count.", "b");
   };
 
-  /* ---------- S12: the three mechanisms of Stage 5 (schematics) ---------- */
+  /* ---------- S11: the three mechanisms of Stage 5 (schematics) ---------- */
   FIG.recal = () => {
     const px = [40, 72, 104, 138, 172, 206, 240, 272], dev = [2, -3, 3, -2, 3, -3, 2, -2], old = x => 112 - (x - 20) * .33, now = x => 120 - (x - 20) * .17;
     let s = P("M20 8V140H300", "axis") + T(160, 162, "batch size", "x mid") + T(0, 0, "step latency", "x mid", 'transform="translate(11 74) rotate(-90)"');
@@ -139,7 +139,7 @@
     return s;
   };
 
-  /* ---------- S14: eight siblings (schematic) ---------- */
+  /* ---------- S18: eight siblings (schematic) ---------- */
   FIG.dedup = svg => {
     const ev = svg.dataset.mode === "evolved", x0 = 84, full = 470, lh = 44;
     let s = "";
@@ -161,7 +161,7 @@
     return s;
   };
 
-  /* ---------- S15: the relay on one chat run ---------- */
+  /* ---------- S19: the relay on one chat run ---------- */
   FIG.relay = () => {
     const x = r => 50 + r * 86, y = lin(.5, .95, 548, 60), x1 = 868;
     let s = "";
@@ -181,7 +181,7 @@
     return s;
   };
 
-  /* ---------- S16 ---------- */
+  /* ---------- S12 ---------- */
   FIG.ladder = () => {
     const g = k => [A[k].geo[0][0], A[k].geo[1][0]];
     const L = [["Tuned flags", "swept", "f-sl", "(Best swept, 1.00×)", "Bayesian sweep"], ["HW-only agent", "sahw", "f-sl", "(SA-HW)", "no simulator"], ["1-round + sim", "sa", "f-sk o60", "(SA+SE)", "one session"], ["Best-of-4", "bo4", "f-tl", "(Bo4+SE, 1-round)", "four sessions"], ["ServeEvolve", "se", "f-cb", "(multi-round)", "with ledger memory"]];
@@ -212,7 +212,7 @@
     return s;
   };
 
-  /* ---------- S17 ---------- */
+  /* ---------- S13 ---------- */
   FIG.codeflag = () => {
     const f = SE.codeFlag.flag[1], c = SE.codeFlag.code[1], j = SE.codeFlag.joint[1], p = f * c, x = lin(1, 1.62, 0, 600);
     const rows = [["Evolved flags on stock code", f, "f-sl"], ["Evolved code with the tuned flags", c, "f-cb"]];
@@ -232,7 +232,7 @@
     return s;
   };
 
-  /* ---------- S18 ---------- */
+  /* ---------- S14 ---------- */
   FIG.ablate = () => {
     const rows = [
       ["Without diagnosis", "No probes or root-cause report.", "Agents guess where to edit, and chat's", "mixed bottlenecks punish that the most.", 90, 35, "0.594", "4,471"],
@@ -251,7 +251,7 @@
     return s + P(`M${bx} 48V598`, "base");
   };
 
-  /* ---------- S19: one stacked bar with its parts listed below ---------- */
+  /* ---------- S15: one stacked bar with its parts listed below ---------- */
   const stack = (parts, w) => {
     const all = parts.reduce((a, p) => a + p.v, 0), pos = [];
     let at = 0, bar = "", list = "";
@@ -283,7 +283,7 @@
     return s;
   };
 
-  /* ---------- S20: the circled numbers match the three steps below the chart ---------- */
+  /* ---------- S16: the circled numbers match the three steps below the chart ---------- */
   FIG.drift = () => {
     const D = S.slo, U = S.surge, W = 690, yb = 372;
     const panel = (x0, title, sub, vals) => {
@@ -479,7 +479,7 @@ for s in shapes:
   const split = document.getElementById("split-seg"), score = document.querySelector('[data-fig="score"]');
   split.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; press(split, b); score.dataset.split = b.dataset.split; draw(score); });
 
-  /* S14: the toggle and the step key drive the same state */
+  /* S18: the toggle and the step key drive the same state */
   const dSeg = document.getElementById("dedup-seg"), dWrap = document.getElementById("dedup-wrap");
   const setDedup = m => { dWrap.dataset.mode = m; press(dSeg, dSeg.querySelector(`[data-mode="${m}"]`)); };
   dSeg.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setDedup(b.dataset.mode); });

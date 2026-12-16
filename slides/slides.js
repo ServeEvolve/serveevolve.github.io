@@ -4,7 +4,7 @@
   const root = document.documentElement, $ = id => document.getElementById(id);
   const slides = [...document.querySelectorAll(".slide")];
   const MAIN = slides.filter(s => s.id[0] === "s").length, BACK = slides.length - MAIN;
-  const ACTS = [["A", "Background & Motivation", "S1–S4", "01"], ["B", "System Design", "S5–S12", "02"], ["C", "Case Studies", "S13–S15", "03"], ["D", "Evaluation & Discussion", "S16–S21", "04"], ["X", "Backup", "B1–B9", ""]];
+  const ACTS = [["A", "Background & Motivation", "S1–S4", "01"], ["B", "System Design", "S5–S11", "02"], ["C", "Evaluation", "S12–S16", "03"], ["D", "Case Studies", "S17–S19", "04"], ["E", "Discussion", "S20", "05"], ["X", "Backup", "B1–B9", ""]];
   const ACT_MAP = Object.fromEntries(ACTS.map(a => [a[0], a]));
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   let cur = -1, at = 0;
