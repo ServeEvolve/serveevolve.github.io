@@ -63,11 +63,27 @@
     s += P(`M${bx} 40V488`, "base");
     return s;
   };
-  FIG.diag = () => {
-    const rows = [["Probes only", 50.0, "f-sl", 18], ["Source reading only", 69.4, "f-sl", 25], ["Both together", 80.6, "f-cb", 29]];
-    let s = "";
-    rows.forEach((r, i) => { const y = 6 + i * 72; s += T(0, y + 34, r[0], i === 2 ? "h2" : "b") + R(172, y + 16, 360, 24, "zn t", 3) + barH(172, y + 16, r[1] * 3.6, 24, r[2], `${r[0]}: ${r[3]} of 36 correct`) + T(640, y + 37, r[1].toFixed(1) + "%", "N3 end"); });
-    return s;
+  /* one real kernel profile (Interactive Chat, 4xMI300A, seed 2, round 1): top 6 of 82 device kernels, 6,664.9 ms of GPU time in total */
+  FIG.kprof = () => {
+    const rows = [
+      ["Cijk_..._MT64x64x128", "hipBLASLt GEMM, small 64×64×128 tile", 10407, 3648, 54.7, "Cijk_Alik_Bljk_..._MT64x64x128_MI16x16x1\nhipBLASLt BF16 GEMM, 64×64×128 macro-tile"],
+      ["aiter::cross_device_reduce_1stage", "one-stage AllReduce across the 4 GPUs", 3999, 1269, 19.0],
+      ["quickreduce::allreduce_twoshot", "two-shot AllReduce across the 4 GPUs", 774, 414, 6.2],
+      ["ck_tile::FmhaBatchPrefillPagedKV", "prefill attention over paged KV", 128, 286, 4.3],
+      ["Memcpy HtoD", "host-to-device copy", 22, 179, 2.7],
+      ["chunk_gated_delta_rule_fwd", "linear-attention (GDN) prefill", 384, 169, 2.5]
+    ];
+    const cx = 378, bx = 396, k = 3;
+    let s = T(0, 18, "Top device kernels by self time", "s") + T(cx, 18, "calls", "s end") + T(bx, 18, "share of GPU time", "s") + P("M0 32H660", "heavy");
+    rows.forEach(([name, role, calls, ms, pct, full], i) => {
+      const y = 33 + i * 40, top = i === 0;
+      s += T(4, y + 26, i + 1, top ? "h2 c-vm" : "b") + T(28, y + 17, name, "m", `style="font-size:14px${top ? ";font-weight:600" : ""}"`) + T(28, y + 34, role, "x");
+      s += T(cx, y + 26, num(calls), top ? "v end" : "b end", 'style="font-size:16px;font-variant-numeric:tabular-nums"');
+      s += barH(bx + 1, y + 10, pct * k, 20, top ? "f-vm" : "f-sl o60", `${full || name}\n${num(ms)} ms over ${num(calls)} calls`);
+      s += top ? T(660, y + 29, pct.toFixed(1) + "%", "N3 end c-vm") : T(660, y + 26, pct.toFixed(1) + "%", "v end");
+      s += P(`M0 ${y + 40}H660`, "grid");
+    });
+    return s + P(`M${bx} 33V273`, "base") + T(28, 294, "Other 76 kernels combined", "s") + T(660, 294, "10.6%", "v end c-mut");
   };
 
   /* ---------- S9: one real microbenchmark (RL Rollouts, 4xMI300A, seed 1, round 8); latencies in microseconds ---------- */
