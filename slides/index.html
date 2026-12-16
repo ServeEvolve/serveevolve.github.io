@@ -16,10 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="slides.css?v=6">
-<script defer src="../assets/js/data.js?v=6"></script>
-<script defer src="figures.js?v=6"></script>
-<script defer src="slides.js?v=6"></script>
+<link rel="stylesheet" href="slides.css?v=7">
+<script defer src="../assets/js/data.js?v=7"></script>
+<script defer src="figures.js?v=7"></script>
+<script defer src="slides.js?v=7"></script>
 </head>
 <body>
 
@@ -306,19 +306,6 @@
 </section>
 
 <section class="slide" id="s7" data-act="B">
-  <div class="head"><h2>Step-Latency Predictor and CPU-Coupled Clock</h2><p>Accurate inside calibrated batch shapes, monotone beyond them, and coupled to real host-Python scheduling time.</p></div>
-  <div class="body cols">
-    <div class="col"><h3 class="h3">Outside the calibrated range<small>Schematic curves. Error ranges measured across MI300A tasks.</small></h3><div class="sx"><svg class="fig" data-fig="hull" viewBox="0 0 700 400" role="img" aria-label="Schematic: inside the calibrated range both predictors follow the measured step latency. Beyond it, a pure tree model flattens into a horizontal line while the hybrid of a linear trend and monotone trees keeps rising."></svg></div></div>
-    <div class="col"><h3 class="h3">A quadratic queue scan injected into the scheduler<small>Change in RL throughput, 4×MI300A</small></h3><div class="sx"><svg class="fig" data-fig="scan" viewBox="0 0 700 400" role="img" aria-label="Throughput change after injecting an O of N squared queue scan: real GPUs minus 37.1 percent, CPU-coupled clock minus 40.3 percent, zero-CPU clock minus 0.2 percent."></svg></div></div>
-    <dl class="strip">
-      <div><dt>1.8–4.1%</dt><dd>step-latency error inside the calibrated range</dd></div>
-      <div><dt>max(t<sub>CPU</sub>, t<sub>GPU</sub>)</dt><dd>is how far each step moves the clock, as overlap scheduling does</dd></div>
-      <div><dt>&lt; 0.3 s per trace</dt><dd>~3 μs per step prediction in C, so 99%+ of simulation time runs real scheduler code</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="slide" id="s8" data-act="B">
   <div class="head"><h2>Stage 2: Counterfactual Bottleneck Diagnosis</h2><p>Eight parallel what-if CPU simulations quantify headroom; profiler traces and source reading pinpoint the mechanism.</p></div>
   <div class="body">
     <div class="col"><h3 class="h3">One baseline, then relax one limit at a time<small>Schematic response for a workload bound by GPU execution</small></h3><div class="sx"><svg class="fig" data-fig="probes" viewBox="0 0 740 500" role="img" aria-label="Schematic list of the eight simulations: baseline, 8 times the cache, 4 times the admission slots, finer prefill pacing, a different queue order, larger cache and admission together, free host CPU, and GPU steps twice as fast. The last one moves the objective most."></svg></div></div>
@@ -333,7 +320,7 @@
   </div>
 </section>
 
-<section class="slide" id="s9" data-act="B">
+<section class="slide" id="s8" data-act="B">
   <div class="head"><h2>Stage 3: Simulator-Routed Parallel Exploration</h2><p>Each round explores up to four orthogonal hypotheses in isolated git worktrees on the cheapest capable test.</p></div>
   <div class="body"><div class="sx">
     <svg class="fig" viewBox="0 0 1456 486" role="img" aria-label="A planner sends up to four orthogonal hypotheses, each in its own git worktree, down one of three lanes. Control-plane edits run a full-trace CPU simulation in 65 to 138 seconds on zero GPUs. Data-plane edits run a symmetric baseline, candidate, baseline GPU microbenchmark, or a bounded mini-replay: output tensors must match within rounding and L2 bounds, and the speedup must clear timing noise, at least 1.03 times on the operator and 1.001 times on the whole step. Cross-layer edits measure the step speedup on GPUs and use it to scale the simulated GPU steps on CPU.">
@@ -369,7 +356,7 @@
   </div>
 </section>
 
-<section class="slide" id="s10" data-act="B">
+<section class="slide" id="s9" data-act="B">
   <div class="head"><h2>Stage 4: Multi-Tier Hardware Verification</h2><p>Three tiers in ascending GPU cost: each inspects what the cheaper one before it cannot see.</p></div>
   <div class="body">
     <div class="col">
@@ -405,7 +392,7 @@
   </div>
 </section>
 
-<section class="slide" id="s11" data-act="B">
+<section class="slide" id="s10" data-act="B">
   <div class="head"><h2>Failure Modes Caught by Multi-Tier Verification</h2><p>Real candidates from the 12 MI300A runs that looked faster in isolation yet carried subtle races, noise, or drift.</p></div>
   <div class="body">
     <div class="case">
@@ -446,7 +433,7 @@
   </div>
 </section>
 
-<section class="slide" id="s12" data-act="B">
+<section class="slide" id="s11" data-act="B">
   <div class="head"><h2>Stage 5: Online Re-Calibration, Ledger Memory, and Stopping</h2><p>How ServeEvolve compounds gains across rounds without stale models, repeated dead ends, or wasted GPU hours.</p></div>
   <div class="body">
     <div class="sx wide"><svg class="fig" viewBox="0 0 1456 204" role="img" aria-label="The closed loop. The simulator is re-calibrated, stages 2 to 4 diagnose, explore, and verify, every trial is appended to the ledger, and a stopping check asks whether headroom is left. If yes, the next round starts from re-calibration. If no, the search halts, and later drift in live traffic restarts it from the ledger.">
@@ -481,7 +468,7 @@
 </section>
 
 <!-- ==================== Act C: what it discovered ==================== -->
-<section class="slide" id="s13" data-act="C">
+<section class="slide" id="s12" data-act="C">
   <div class="head"><h2>Case Study 1: Cross-Vendor Hardware Specialization</h2><p>With identical vendor-agnostic prompts, ServeEvolve adapts to AMD MI300A cache hierarchy and NVIDIA GH200 NVLink buffers.</p></div>
   <div class="body cols">
     <div class="col" data-panes>
@@ -533,7 +520,7 @@
   </div>
 </section>
 
-<section class="slide" id="s14" data-act="C" data-steps="1">
+<section class="slide" id="s13" data-act="C" data-steps="1">
   <div class="head"><h2>Case Study 2: Shared-Prefix Deduplication in RL</h2><p>Replacing a hardcoded <code>prefix_len &lt;= 32</code> guard with a relative uncached-tail check unlocks 8-way GRPO sibling reuse.</p></div>
   <div class="body">
     <div class="col">
@@ -555,7 +542,7 @@
   </div>
 </section>
 
-<section class="slide" id="s15" data-act="C">
+<section class="slide" id="s14" data-act="C">
   <div class="head"><h2>Case Study 3: Multi-Round Cross-Layer Co-Evolution</h2><p>Across nine rounds on Interactive Chat (4×MI300A), early kernel speedups trigger re-calibration and expose new scheduler bottlenecks.</p></div>
   <div class="body">
     <div class="sx"><svg class="fig" data-fig="relay" viewBox="0 0 890 620" role="img" aria-label="Goodput by round: start 0.563, round 1 0.752, round 2 0.800, then re-calibration; rounds 3 and 4 blocked; round 5 0.815; round 6 filtered; round 7 rejected on the second replay; round 8 0.874; round 9 0.911."></svg></div>
@@ -571,7 +558,7 @@
 </section>
 
 <!-- ==================== Act D: results and open questions ==================== -->
-<section class="slide" id="s16" data-act="D">
+<section class="slide" id="s15" data-act="D">
   <div class="head"><h2>End-to-End Performance on MI300A and GH200</h2><p>Evaluated on Qwen3.8-27B (SGLang) across four 4×MI300A tasks and two 4×GH200 tasks (3 seeds each).<br>Baseline (1.00×): 32-trial Bayesian flag sweep per task.</p></div>
   <div class="body">
     <div class="sx"><svg class="fig" data-fig="ladder" viewBox="0 0 660 600" role="img" aria-label="Geomean speedup: tuned flags 1.00, hardware-only agent 1.03, one round with the simulator 1.19, best of four such sessions 1.29, ServeEvolve 1.35 on optimization traces and 1.36 held out."></svg></div>
@@ -583,7 +570,7 @@
   </div>
 </section>
 
-<section class="slide" id="s17" data-act="D">
+<section class="slide" id="s16" data-act="D">
   <div class="head"><h2>Source-Code Contribution and Commit Breakdown</h2><p>Source-code edits drive most of the end-to-end gain, and they make flag changes worth more than on stock code.</p></div>
   <div class="body cols">
     <div class="col">
@@ -603,12 +590,12 @@
   </div>
 </section>
 
-<section class="slide" id="s18" data-act="D">
+<section class="slide" id="s17" data-act="D">
   <div class="head"><h2>Component Ablation Study</h2><p>Share of ServeEvolve's gain over tuned flags lost when removing counterfactual diagnosis, the ledger, or calibration.</p></div>
   <div class="body"><div class="sx"><svg class="fig" data-fig="ablate" viewBox="0 0 1456 620" role="img" aria-label="Gain lost. Without diagnosis: Chat 90 percent, RL 35 percent. Without the ledger: Chat 26, RL 67. Without calibration: Chat 9, RL 35."></svg></div></div>
 </section>
 
-<section class="slide" id="s19" data-act="D">
+<section class="slide" id="s18" data-act="D">
   <div class="head"><h2>Search Cost and Cluster Payback</h2><p>Mean incremental search cost across 12 MI300A runs at default stopping (P = 3), active GPU time breakdown, and cluster payback.</p></div>
   <div class="body cols">
     <div class="col">
@@ -623,7 +610,7 @@
   </div>
 </section>
 
-<section class="slide" id="s20" data-act="D">
+<section class="slide" id="s19" data-act="D">
   <div class="head"><h2>Adapting to Live Workload and Latency Drift</h2><p>When live chat traffic or latency targets shift abruptly, static tuned flags collapse while warm restarts from the ledger recover goodput.</p></div>
   <div class="body">
     <div class="sx"><svg class="fig" data-fig="drift" viewBox="0 0 1456 462" role="img" aria-label="Goodput on Interactive Chat, 0.864 before either change. Tighter latency targets: re-swept flags 0.304, inherited commits 0.615, early stop 0.714 for 92 dollars, full run 0.784 for 383 dollars. Doubled traffic: tuned flags 0.013, inherited commits 0.555, early stop 0.803 for 148 dollars, full run 0.843 for 443 dollars."></svg></div>
@@ -635,7 +622,7 @@
   </div>
 </section>
 
-<section class="slide" id="s21" data-act="D">
+<section class="slide" id="s20" data-act="D">
   <div class="head"><h2>Limitations and Open Research Questions</h2></div>
   <div class="body cols">
     <div class="out"><h3>What we evaluated, and where it stops</h3>
