@@ -74,7 +74,7 @@
 <section class="slide" id="s2" data-act="A">
   <div class="head"><h2>LLM Serving Engine Architecture</h2><p>Serving runs as a per-step loop between a CPU control plane and a GPU data plane. Launch flags touch only preset knobs.</p></div>
   <div class="body"><div class="sx">
-    <svg class="fig" viewBox="0 0 1456 636" role="img" aria-label="The per-step serving loop. On the CPU, a running queue of active decodes and a waiting queue of new prompts or remaining prefill chunks both feed the scheduler, which looks up cached prefixes and allocates pages in the prefix cache and memory pool while it forms one ForwardBatch. The step batch and its page indices go down to the GPU, which runs one forward step through L model layers of attention kernels, linear and FFN projections, and multi-GPU collectives, then a sampler. One sampled token per request returns to the CPU: finished requests leave for the client and release their slots, and unfinished requests rejoin the running queue for the next step. Launch flags expose only a few preset thresholds; the rest lives in engine source code.">
+    <svg class="fig" viewBox="0 0 1456 636" role="img" aria-label="The per-step serving loop. On the CPU, a running queue of active decodes and a waiting queue of new prompts or remaining prefill chunks both feed the scheduler, which looks up cached prefixes and allocates pages in the prefix cache and memory pool while it forms one ForwardBatch. The step batch and its page indices go down to the GPU, which runs one forward step through L model layers, then a sampler. Each layer has two sublayers in order. The attention or state sublayer runs QKV and output GEMMs plus paged kernels that read and write HBM pages. The FFN or MoE sublayer runs FFN or routed-expert GEMMs. When the model is sharded, each sublayer ends in a multi-GPU collective: AllReduce for the first, AllReduce or All-to-All for the second. One sampled token per request returns to the CPU: finished requests leave for the client and release their slots, and unfinished requests rejoin the running queue for the next step. Launch flags expose only a few preset thresholds; the rest lives in engine source code.">
       <g>
         <rect class="zn cb" width="1456" height="276" rx="10"/>
         <text class="h c-cb" x="24" y="33">Control plane</text><text class="b" x="164" y="33">CPU, Python</text>
@@ -118,24 +118,25 @@
         <text class="b" x="616" y="361">one forward step: prefill, decode, or a mixed batch</text>
         <path class="ln cb" style="stroke-width:2.5" d="M600 256V372" marker-end="url(#a-cb)"/><text class="h2" x="616" y="310">Step batch + page indices</text>
         <rect class="bx vm dash" x="24" y="376" width="1092" height="194" rx="8"/>
-        <rect class="bx vm w" x="44" y="390" width="324" height="140" rx="7"/>
-        <text class="h2" x="62" y="415">Attention kernels</text>
-        <g class="f-vm"><rect x="62" y="444" width="92" height="20" rx="3"/><rect x="160" y="444" width="16" height="20" rx="3"/><rect x="181" y="444" width="16" height="20" rx="3"/></g>
-        <path class="ln vm" d="M206 454H246" marker-start="url(#a-vm)" marker-end="url(#a-vm)"/>
-        <g class="f-vm"><rect x="256" y="432" width="20" height="16" rx="2.5"/><rect x="280" y="432" width="20" height="16" rx="2.5"/><rect x="304" y="432" width="20" height="16" rx="2.5"/><rect x="328" y="432" width="20" height="16" rx="2.5"/><rect x="256" y="453" width="20" height="16" rx="2.5"/><rect x="280" y="453" width="20" height="16" rx="2.5"/><g class="o30"><rect x="304" y="453" width="20" height="16" rx="2.5"/><rect x="328" y="453" width="20" height="16" rx="2.5"/></g></g>
-        <text class="x mid" x="302" y="487">HBM pages</text>
-        <text class="s" x="62" y="515">read and write paged KV/state by index</text>
-        <path class="ln vm" d="M368 460H402" marker-end="url(#a-vm)"/><path class="ln vm" d="M732 460H766" marker-end="url(#a-vm)"/>
-        <rect class="bx vm w" x="408" y="390" width="324" height="140" rx="7"/>
-        <text class="h2" x="426" y="415">Linear and FFN projections</text>
-        <g transform="translate(426 430)"><rect width="126" height="56" fill="url(#c-mat)"/><g transform="translate(154 0)"><rect width="56" height="56" fill="url(#c-mat)"/></g><g transform="translate(238 0)"><rect width="42" height="56" fill="url(#c-mat)"/></g><text class="b mid" x="140" y="34">×</text><text class="b mid" x="224" y="34">=</text></g>
-        <text class="s" x="426" y="515">GEMMs, dense or MoE</text>
-        <rect class="bx vm w" x="772" y="390" width="324" height="140" rx="7"/>
-        <text class="h2" x="790" y="415">Multi-GPU collectives</text>
-        <path class="ln vm" d="M838 466H870M918 466H950M998 466H1030M814 449C860 421 1008 421 1054 449"/>
-        <g class="f-vm"><rect x="790" y="449" width="48" height="34" rx="4"/><rect x="870" y="449" width="48" height="34" rx="4"/><rect x="1030" y="449" width="48" height="34" rx="4"/><circle cx="962" cy="466" r="2.5"/><circle cx="974" cy="466" r="2.5"/><circle cx="986" cy="466" r="2.5"/></g>
-        <text class="on mid" style="font-size:14px" x="814" y="471">GPU</text><text class="on mid" style="font-size:14px" x="894" y="471">GPU</text><text class="on mid" style="font-size:14px" x="1054" y="471">GPU</text>
-        <text class="s" x="790" y="515">AllReduce / All-to-All when sharded</text>
+        <rect class="bx vm w" x="44" y="390" width="610" height="140" rx="7"/>
+        <text class="h2" x="62" y="415">Attention or state sublayer</text>
+        <g transform="translate(62 437)"><rect width="42" height="42" fill="url(#c-mat)"/><g transform="translate(66 0)"><rect width="28" height="42" fill="url(#c-mat)"/></g><g transform="translate(118 0)"><rect width="28" height="42" fill="url(#c-mat)"/></g><text class="b mid" x="53" y="27">×</text><text class="b mid" x="105" y="27">=</text></g>
+        <text class="b" x="62" y="500">GEMMs</text><text class="s" x="62" y="518">QKV and output</text>
+        <g class="f-vm"><rect x="238" y="440" width="20" height="16" rx="2.5"/><rect x="262" y="440" width="20" height="16" rx="2.5"/><rect x="286" y="440" width="20" height="16" rx="2.5"/><rect x="310" y="440" width="20" height="16" rx="2.5"/><rect x="238" y="461" width="20" height="16" rx="2.5"/><rect x="262" y="461" width="20" height="16" rx="2.5"/><g class="o30"><rect x="286" y="461" width="20" height="16" rx="2.5"/><rect x="310" y="461" width="20" height="16" rx="2.5"/></g></g>
+        <path class="ln vm" d="M338 460H368" marker-start="url(#a-vm)" marker-end="url(#a-vm)"/>
+        <g class="f-vm"><rect x="376" y="452" width="36" height="16" rx="3"/><rect x="417" y="452" width="14" height="16" rx="3"/></g>
+        <text class="b" x="238" y="500">Paged kernels</text><text class="s" x="238" y="518">read and write HBM pages</text>
+        <path class="ln vm" d="M438 460H466" marker-end="url(#a-vm)"/>
+        <path class="ln vm" d="M518 462H534M578 462H594M496 447C526 427 586 427 616 447"/><g class="f-vm"><rect x="474" y="447" width="44" height="30" rx="4"/><rect x="534" y="447" width="44" height="30" rx="4"/><rect x="594" y="447" width="44" height="30" rx="4"/></g><text class="on mid" style="font-size:14px" x="496" y="467">GPU</text><text class="on mid" style="font-size:14px" x="556" y="467">GPU</text><text class="on mid" style="font-size:14px" x="616" y="467">GPU</text>
+        <text class="b" x="474" y="500">Collective if sharded</text><text class="s" x="474" y="518">AllReduce</text>
+        <path class="ln vm" d="M654 460H690" marker-end="url(#a-vm)"/>
+        <rect class="bx vm w" x="696" y="390" width="400" height="140" rx="7"/>
+        <text class="h2" x="714" y="415">FFN or MoE sublayer</text>
+        <g transform="translate(714 437)"><rect width="42" height="42" fill="url(#c-mat)"/><g transform="translate(66 0)"><rect width="28" height="42" fill="url(#c-mat)"/></g><g transform="translate(118 0)"><rect width="28" height="42" fill="url(#c-mat)"/></g><text class="b mid" x="53" y="27">×</text><text class="b mid" x="105" y="27">=</text></g>
+        <text class="b" x="714" y="500">GEMMs</text><text class="s" x="714" y="518">FFN or routed experts</text>
+        <path class="ln vm" d="M876 460H904" marker-end="url(#a-vm)"/>
+        <path class="ln vm" d="M958 462H974M1018 462H1034M936 447C966 427 1026 427 1056 447"/><g class="f-vm"><rect x="914" y="447" width="44" height="30" rx="4"/><rect x="974" y="447" width="44" height="30" rx="4"/><rect x="1034" y="447" width="44" height="30" rx="4"/></g><text class="on mid" style="font-size:14px" x="936" y="467">GPU</text><text class="on mid" style="font-size:14px" x="996" y="467">GPU</text><text class="on mid" style="font-size:14px" x="1056" y="467">GPU</text>
+        <text class="b" x="914" y="500">Collective if sharded</text><text class="s" x="914" y="518">AllReduce or All-to-All</text>
         <path class="ln vm" d="M934 530V553H206V536" marker-end="url(#a-vm)"/><rect class="zn vm" x="468" y="542" width="204" height="22"/><text class="b mid" x="570" y="558">repeated × <tspan class="it">L</tspan> model layers</text>
         <path class="ln vm" d="M1116 460H1200" marker-end="url(#a-vm)"/><text class="x mid" x="1158" y="433">after</text><text class="x mid" x="1158" y="450">layer <tspan class="it">L</tspan></text>
         <rect class="bx vm w" x="1206" y="390" width="180" height="140" rx="7"/>
