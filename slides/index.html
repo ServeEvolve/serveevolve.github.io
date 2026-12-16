@@ -16,10 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="slides.css?v=19">
-<script defer src="../assets/js/data.js?v=19"></script>
-<script defer src="figures.js?v=19"></script>
-<script defer src="slides.js?v=19"></script>
+<link rel="stylesheet" href="slides.css?v=20">
+<script defer src="../assets/js/data.js?v=20"></script>
+<script defer src="figures.js?v=20"></script>
+<script defer src="slides.js?v=20"></script>
 </head>
 <body>
 
@@ -583,7 +583,6 @@
       <div class="diff" data-diff="lpm"></div>
       <ul class="facts">
         <li><b>The bug:</b> stock code merges siblings only if at most 32 prompt tokens are already cached. Any longer cached system prompt switches that off.</li>
-        <li><b>Why tuning missed it:</b> the flag sweep kept first-come-first-served order (<code>fcfs</code>), because longest-prefix-match order (<code>lpm</code>) could not pay off on stock code. Code and flag had to change together.</li>
       </ul>
     </div>
   </div>
