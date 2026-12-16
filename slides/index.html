@@ -16,10 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="slides.css?v=17">
-<script defer src="../assets/js/data.js?v=17"></script>
-<script defer src="figures.js?v=17"></script>
-<script defer src="slides.js?v=17"></script>
+<link rel="stylesheet" href="slides.css?v=18">
+<script defer src="../assets/js/data.js?v=18"></script>
+<script defer src="figures.js?v=18"></script>
+<script defer src="slides.js?v=18"></script>
 </head>
 <body>
 
@@ -313,7 +313,7 @@
       <h3 class="h3">Real GPU kernel profile<small>Interactive Chat, 4×MI300A, seed 2, Round 1: 8 requests traced with Kineto</small></h3>
       <div class="sx"><svg class="fig" data-fig="kprof" viewBox="0 0 660 302" role="img" aria-label="Share of GPU time by device kernel. 1: hipBLASLt GEMM with a 64 by 64 by 128 tile, 54.7 percent over 10,407 calls. 2: one-stage AllReduce, 19.0 percent, 3,999 calls. 3: two-shot AllReduce, 6.2 percent, 774 calls. 4: paged prefill attention, 4.3 percent, 128 calls. 5: host-to-device copy, 2.7 percent, 22 calls. 6: linear-attention prefill, 2.5 percent, 384 calls. The other 76 kernels take 10.6 percent together."></svg></div>
       <ol class="facts">
-        <li><i>1</i><p><b>What-if probe.</b> GPU steps twice as fast (8) add +0.347 simulated goodput; zero host CPU time (7) adds +0.001. Probe 8 clears replay noise, so Stage 2 profiles the GPU once and caches the result across control-plane rounds.</p></li>
+        <li><i>1</i><p><b>What-if probe.</b> GPU steps twice as fast (8) add +0.347 simulated goodput.</p></li>
         <li><i>2</i><p><b>Kernel profile.</b> One small 64×64×128 tile takes 54.7% of GPU time over 10,407 GEMMs, even on 8,192-token prefill chunks.</p></li>
         <li><i>3</i><p><b>Source reading.</b> <code>unquant.py</code> gates its 256×256 Triton GEMMs on <code>_is_gfx95</code>, so MI300A (<code>gfx942</code>) falls back to 64×64. <span class="hyp">Round 1 hypothesis: <code>gemm-gfx942-largeM-dispatch</code></span></p></li>
       </ol>
