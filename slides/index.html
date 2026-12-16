@@ -16,10 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="slides.css?v=18">
-<script defer src="../assets/js/data.js?v=18"></script>
-<script defer src="figures.js?v=18"></script>
-<script defer src="slides.js?v=18"></script>
+<link rel="stylesheet" href="slides.css?v=19">
+<script defer src="../assets/js/data.js?v=19"></script>
+<script defer src="figures.js?v=19"></script>
+<script defer src="slides.js?v=19"></script>
 </head>
 <body>
 
@@ -203,9 +203,9 @@
       </div>
     </div>
     <div class="ribbon" data-step="2"><b>ServeEvolve</b>
-      <div><i>Fast</i><span>in-situ real engine code on CPU, zero porting</span></div>
-      <div><i>Directed</i><span>upfront counterfactual attribution before editing</span></div>
-      <div><i>Safe</i><span>online re-calibration and multi-tier GPU gates</span></div>
+      <div><i>Fast</i><span>calibrated in-situ CPU simulation &amp; brief GPU checks</span></div>
+      <div><i>Directed</i><span>what-if probes, kernel profiling &amp; ledger memory</span></div>
+      <div><i>Safe</i><span>online re-calibration, parity &amp; paired GPU replays</span></div>
     </div>
   </div>
 </section>
@@ -612,17 +612,16 @@
       <ul class="facts">
         <li><b>One model, one node.</b> Qwen3.8-27B on SGLang with TP=4, on 4×MI300A and 4×GH200.</li>
         <li><b>A measurement floor.</b> Gains smaller than 1.5σ of replay noise are not promoted, even when they are real.</li>
-        <li><b>Empirical checks, not formal proofs.</b> 13 of 13 injected faults were blocked, yet 1 of 12 runs still needed the held-out stress check.</li>
       </ul>
     </div>
     <div class="out"><h3>What we would like to figure out next</h3>
       <ol class="facts">
-        <li><i>1</i><span><b>How much numerical drift is acceptable?</b> Importance sampling in RL and long reasoning chains may need tighter, principled bounds.</span></li>
-        <li><i>2</i><span><b>What must the CPU twin model next?</b> Expert load imbalance in MoE models, and prefill and decode split across nodes.</span></li>
-        <li><i>3</i><span><b>Which commits belong upstream?</b> Chat and coding kernels transfer at 1.12–1.40×, while an RL scheduler drops Chat to 0.18×.</span></li>
+        <li><i>1</i><span><b>Broader model families.</b> Extending in-situ simulation and cross-stack evolution to sparse Mixture-of-Experts (MoE) routing and expert parallelism.</span></li>
+        <li><i>2</i><span><b>More hardware platforms.</b> Expanding beyond AMD ROCm and NVIDIA CUDA servers to on-device stacks such as Apple Silicon (Metal and MLX).</span></li>
+        <li><i>3</i><span><b>Toward recursive self-improvement.</b> Letting the system evolve its own harness, including multi-tier verification gates that are hand-crafted heuristics today.</span></li>
       </ol>
     </div>
-    <div class="ribbon"><b>ServeEvolve</b><span><b>Fast</b>12–31× faster screening on CPU</span><span><b>Directed</b>80.6% root-cause accuracy</span><span><b>Safe</b>promoted on real GPUs only</span><span><b>1.36× on MI300A, held-out</b>1.25× on GH200</span></div>
+    <div class="ribbon"><b>ServeEvolve</b><span><b>Fast</b>12–31× faster in-situ CPU screening</span><span><b>Directed</b>what-if probes, profiling &amp; ledger</span><span><b>Safe</b>semantic parity &amp; paired GPU replays</span><span><b>1.36× on MI300A, held-out</b>1.25× on GH200, plus drift recovery</span></div>
   </div>
 </section>
 
