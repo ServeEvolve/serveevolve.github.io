@@ -70,7 +70,29 @@
     return s;
   };
 
-  /* ---------- S11: the three mechanisms of Stage 5 (schematics) ---------- */
+  /* ---------- S9: one real microbenchmark (RL Rollouts, 4xMI300A, seed 1, round 8); latencies in microseconds ---------- */
+  FIG.bench = () => {
+    const rows = [["shape_0", "decode, B = 179", .553, [123.2, 98.7, 121.1], "1.25×"], ["shape_1", "decode, B = 179", .285, [121.7, 97.8, 121.7], "1.24×"], ["shape_2", "mixed, B = 182", .103, [568.7, 567.8, 564.6], "1.00×"], ["shape_3", "mixed, B = 183", .058, [569.2, 568.5, 568.5], "1.00×"]];
+    const cx = [278, 408, 538], w = 104;
+    let s = R(cx[1] - w / 2, 50, w, 212, "zn vm", 6);
+    ["1", "", "2"].forEach((n, i) => {
+      s += R(cx[i] - w / 2, 2, w, 40, i === 1 ? "f-vm" : "bx vm w", 5);
+      s += i === 1 ? T(cx[i], 28, "Candidate", "on mid", 'style="font-size:17px"') : `<text x="${cx[i]}" y="28" class="h2 mid">Base<tspan dy="4" style="font-size:12px">${n}</tspan></text>`;
+      s += T(cx[i], 70, i === 1 ? "worktree" : "base_commit", "m mid", 'style="font-size:14px"');
+      if (i < 2) s += P(`M${cx[i] + w / 2} 22H${cx[i + 1] - w / 2 - 3}`, "ln vm", 'marker-end="url(#a-vm)"');
+    });
+    s += T(0, 28, "kernel latency in μs", "s") + T(0, 70, "PYTHONPATH", "m", 'style="font-size:14px"') + T(670, 28, "speedup", "s end");
+    rows.forEach(([id, mode, wt, us, x], k) => {
+      const y = 78 + k * 46, on = k < 2;
+      s += P(`M0 ${y}H670`, "grid") + T(0, y + 20, id, "m", 'font-weight="600"') + T(74, y + 20, mode, "b");
+      s += R(0, y + 30, wt * 210, 9, "f-sl", 2, `${id}: ${(wt * 100).toFixed(1)}% of the score`) + T(wt * 210 + 8, y + 40, `weight ${(wt * 100).toFixed(1)}%`, "x");
+      us.forEach((v, i) => { s += T(cx[i], y + 30, v.toFixed(1), i === 1 ? "v mid" : "b mid"); });
+      s += T(670, y + 32, x, on ? "N3 end c-tl" : "N3 end c-mut");
+    });
+    return s + P("M0 262H670", "grid") + '<text x="0" y="284" class="b"><tspan class="h2">max |Δ| = 0</tspan> over every output and state tensor, on all four shapes.</text>' + T(0, 306, "The branch edits only the decode kernel, yet the mixed shapes still count.", "b");
+  };
+
+  /* ---------- S12: the three mechanisms of Stage 5 (schematics) ---------- */
   FIG.recal = () => {
     const px = [40, 72, 104, 138, 172, 206, 240, 272], dev = [2, -3, 3, -2, 3, -3, 2, -2], old = x => 112 - (x - 20) * .33, now = x => 120 - (x - 20) * .17;
     let s = P("M20 8V140H300", "axis") + T(160, 162, "batch size", "x mid") + T(0, 0, "step latency", "x mid", 'transform="translate(11 74) rotate(-90)"');
@@ -117,7 +139,7 @@
     return s;
   };
 
-  /* ---------- S13: eight siblings (schematic) ---------- */
+  /* ---------- S14: eight siblings (schematic) ---------- */
   FIG.dedup = svg => {
     const ev = svg.dataset.mode === "evolved", x0 = 84, full = 470, lh = 44;
     let s = "";
@@ -139,7 +161,7 @@
     return s;
   };
 
-  /* ---------- S14: the relay on one chat run ---------- */
+  /* ---------- S15: the relay on one chat run ---------- */
   FIG.relay = () => {
     const x = r => 50 + r * 86, y = lin(.5, .95, 548, 60), x1 = 868;
     let s = "";
@@ -159,7 +181,7 @@
     return s;
   };
 
-  /* ---------- S15 ---------- */
+  /* ---------- S16 ---------- */
   FIG.ladder = () => {
     const g = k => [A[k].geo[0][0], A[k].geo[1][0]];
     const L = [["Tuned flags", "swept", "f-sl", "(Best swept, 1.00×)", "Bayesian sweep"], ["HW-only agent", "sahw", "f-sl", "(SA-HW)", "no simulator"], ["1-round + sim", "sa", "f-sk o60", "(SA+SE)", "one session"], ["Best-of-4", "bo4", "f-tl", "(Bo4+SE, 1-round)", "four sessions"], ["ServeEvolve", "se", "f-cb", "(multi-round)", "with ledger memory"]];
@@ -190,7 +212,7 @@
     return s;
   };
 
-  /* ---------- S16 ---------- */
+  /* ---------- S17 ---------- */
   FIG.codeflag = () => {
     const f = SE.codeFlag.flag[1], c = SE.codeFlag.code[1], j = SE.codeFlag.joint[1], p = f * c, x = lin(1, 1.62, 0, 600);
     const rows = [["Evolved flags on stock code", f, "f-sl"], ["Evolved code with the tuned flags", c, "f-cb"]];
@@ -210,7 +232,7 @@
     return s;
   };
 
-  /* ---------- S17 ---------- */
+  /* ---------- S18 ---------- */
   FIG.ablate = () => {
     const rows = [
       ["Without diagnosis", "No probes or root-cause report.", "Agents guess where to edit, and chat's", "mixed bottlenecks punish that the most.", 90, 35, "0.594", "4,471"],
@@ -229,7 +251,7 @@
     return s + P(`M${bx} 48V598`, "base");
   };
 
-  /* ---------- S18: one stacked bar with its parts listed below ---------- */
+  /* ---------- S19: one stacked bar with its parts listed below ---------- */
   const stack = (parts, w) => {
     const all = parts.reduce((a, p) => a + p.v, 0), pos = [];
     let at = 0, bar = "", list = "";
@@ -261,7 +283,7 @@
     return s;
   };
 
-  /* ---------- S19: the circled numbers match the three steps below the chart ---------- */
+  /* ---------- S20: the circled numbers match the three steps below the chart ---------- */
   FIG.drift = () => {
     const D = S.slo, U = S.surge, W = 690, yb = 372;
     const panel = (x0, title, sub, vals) => {
@@ -391,24 +413,59 @@
     infinity: ["Batch-gated streaming loads and stores", "RL +142 tok/s"], pdl: ["One guard condition", "Coding Batch −57.8 s"], nvlink: ["Scale pull blocks, lift the cap", "RL +121 tok/s"], fa3: ["FlashAttention-3 prefill, shifted save points", "Turn −26 s, RL +259 tok/s"],
     lpm: ["From an absolute check to a relative one", "RL +646 tok/s"], parking: ["Chunk parking, excerpt", "0.874 → 0.911"], pacer: ["Page-aware slot lookup", "Coding Batch −170.3 s"], ttl: ["Pin after a tool call, price recomputation", "Coding Turn −6.1 s"], overlap: ["A dedicated communication stream", "Coding Turn −6.2 s"], sync: ["Remove three implicit waits", "RL +198 tok/s"]
   };
+  const row = l => {
+    if (l[0] === "f") return `<span class="dl file">${esc(l[1])}</span>`;
+    if (l[0] === "n") return `<span class="dl nt">${esc(l[1].replace(/^\.\.\. \[|\] \.\.\.$/g, ""))}</span>`;
+    const k = l[0] === "+" ? "add" : l[0] === "-" ? "del" : "";
+    return `<span class="dl ${k}" data-s="${l[0] === "-" ? "−" : l[0]}">${hl(l[1]) || " "}</span>`;
+  };
   function drawDiff(el) {
     const key = el.dataset.diff, d = SE.diffs[key], from = el.dataset.from;
     let L = d.lines.slice();
     if (from === "f2") L = L.slice(L.map(l => l[0]).lastIndexOf("f"));
     if (from === "n") L = [L[0]].concat(L.slice(L.findIndex(l => l[0] === "n") + 1));
-    const row = l => {
-      if (l[0] === "f") return `<span class="dl file">${esc(l[1])}</span>`;
-      if (l[0] === "n") return `<span class="dl nt">${esc(l[1].replace(/^\.\.\. \[|\] \.\.\.$/g, ""))}</span>`;
-      const k = l[0] === "+" ? "add" : l[0] === "-" ? "del" : "";
-      return `<span class="dl ${k}" data-s="${l[0] === "-" ? "−" : l[0]}">${hl(l[1]) || " "}</span>`;
-    };
     el.innerHTML = `<div class="diff-head"><b>${esc(HEAD[key][0])}</b><span>${esc(HEAD[key][1])}</span></div><div class="diff-body" tabindex="-1"><div>${L.map(row).join("")}</div></div>`;
+  }
+
+  /* S9: excerpts of the files from the same run as FIG.bench; names are the real ones, except that the environment variables are shortened */
+  const CODE = {
+    shapes: [1, "hot_shapes.json", "read-only, from calibration traces", `{ "cumulative_gpu_time_coverage": 0.888129, "shapes": [
+  { "shape_id": "shape_0", "forward_mode": "decode", "batch_size": 179,
+    "seq_lens": [1, 1, 1, ...], "step_count": 14851, "weight": 0.553195 },
+  ...
+  { "shape_id": "shape_2", "forward_mode": "mixed", "batch_size": 182,
+    "seq_lens": [404, 32, 32, ...], "step_count": 466, "weight": 0.10329 }, ...`],
+    bench: [2, "bench_candidate.py", "written by the explorer, excerpt", `from sglang.kernels.ops.attention.fla.chunk import chunk_gated_delta_rule
+from sglang.kernels.ops.attention.fla.fused_recurrent import (
+    fused_recurrent_gated_delta_rule_packed_decode,
+)
+shapes = json.loads(Path(os.environ["HOT_SHAPES_FILE"]).read_text())["shapes"]
+seed, dump_dir = int(os.environ["BENCH_SEED"]), Path(os.environ["BENCH_DUMP_DIR"])
+
+for s in shapes:
+    if is_decode:
+        inp = build_decode(B, sgen)
+        fn = lambda pool: run_decode(inp, A_log, dt_bias, pool, idx)
+    else:
+        inp = build_mixed(seq_lens, sgen)
+        fn = lambda pool: run_mixed(inp, pool, idx)
+    # Validation dump: one step from a fresh, seed-determined pool.
+    out = fn(ref_pool)
+    torch.save({"out": out.cpu(), "state": ref_pool[idx].cpu()},
+               dump_dir / f"{sid}.pt")
+    ms = time_fn(fn, timing_pools, scratch)  # four 746 MB pools, 256 MB cache
+    per_shape.append({"shape_id": sid, "latency_ms": ms})`]
+  };
+  function drawCode(el) {
+    const [no, file, tag, text] = CODE[el.dataset.code];
+    el.innerHTML = `<div class="diff-head"><b><i>${no}</i><code>${esc(file)}</code></b><span>${esc(tag)}</span></div><div class="diff-body" tabindex="-1"><div>${text.split("\n").map(l => row([" ", l])).join("")}</div></div>`;
   }
 
   /* ---------- render and wire toggles ---------- */
   const draw = svg => { svg.innerHTML = FIG[svg.dataset.fig](svg); };
   document.querySelectorAll("svg[data-fig]").forEach(draw);
   document.querySelectorAll("[data-diff]").forEach(drawDiff);
+  document.querySelectorAll("[data-code]").forEach(drawCode);
 
   const press = (seg, btn) => seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
   document.querySelectorAll("[data-panes]").forEach(box => {
@@ -422,7 +479,7 @@
   const split = document.getElementById("split-seg"), score = document.querySelector('[data-fig="score"]');
   split.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; press(split, b); score.dataset.split = b.dataset.split; draw(score); });
 
-  /* S13: the toggle and the step key drive the same state */
+  /* S14: the toggle and the step key drive the same state */
   const dSeg = document.getElementById("dedup-seg"), dWrap = document.getElementById("dedup-wrap");
   const setDedup = m => { dWrap.dataset.mode = m; press(dSeg, dSeg.querySelector(`[data-mode="${m}"]`)); };
   dSeg.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setDedup(b.dataset.mode); });

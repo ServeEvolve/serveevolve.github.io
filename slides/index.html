@@ -16,10 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="slides.css?v=12">
-<script defer src="../assets/js/data.js?v=12"></script>
-<script defer src="figures.js?v=12"></script>
-<script defer src="slides.js?v=12"></script>
+<link rel="stylesheet" href="slides.css?v=14">
+<script defer src="../assets/js/data.js?v=14"></script>
+<script defer src="figures.js?v=14"></script>
+<script defer src="slides.js?v=14"></script>
 </head>
 <body>
 
@@ -338,32 +338,59 @@
       <text class="h2" x="562" y="164">Symmetric GPU microbenchmark</text>
       <rect class="bx vm w" x="562" y="178" width="178" height="48" rx="5"/><text class="h2 mid" x="651" y="208">Base<tspan dy="4" font-size="12">1</tspan></text><path class="ln vm" d="M740 202H776" marker-end="url(#a-vm)"/><rect class="f-vm" x="780" y="178" width="178" height="48" rx="5"/><text class="on mid" x="869" y="208" style="font-size:17px">Candidate</text><path class="ln vm" d="M958 202H994" marker-end="url(#a-vm)"/><rect class="bx vm w" x="998" y="178" width="178" height="48" rx="5"/><text class="h2 mid" x="1087" y="208">Base<tspan dy="4" font-size="12">2</tspan></text>
       <text class="h2" x="562" y="262">Same output</text><text class="b" x="694" y="262">every element within rounding (ULP) and relative L2 bounds</text>
-      <text class="h2" x="562" y="292">Real speedup</text><text class="b" x="694" y="292"><tspan class="h2">S</tspan><tspan class="h2" dy="4" style="font-size:12px">op</tspan><tspan class="h2" dy="-4"> ≥ 1.03×</tspan> and <tspan class="h2">S</tspan><tspan class="h2" dy="4" style="font-size:12px">step</tspan><tspan class="h2" dy="-4"> ≥ 1.001×</tspan></text>
-      <text class="s" x="562" y="326">S<tspan dy="4" style="font-size:11px">op</tspan><tspan dy="-4">: speedup of the edited operator. S</tspan><tspan dy="4" style="font-size:11px">step</tspan><tspan dy="-4">: projected speedup of the whole step.</tspan></text>
+      <text class="h2" x="562" y="292">Real speedup</text><text class="b" x="694" y="292"><tspan class="h2">S</tspan><tspan class="h2" dy="4" style="font-size:12px">op</tspan><tspan class="h2" dy="-4"> ≥ 1.03×</tspan> and <tspan class="h2">S</tspan><tspan class="h2" dy="4" style="font-size:12px">step</tspan><tspan class="h2" dy="-4"> = 1 / ((1 − p) + p / S</tspan><tspan class="h2" dy="4" style="font-size:12px">op</tspan><tspan class="h2" dy="-4">) ≥ 1.001×</tspan></text>
+      <text class="s" x="562" y="326">S<tspan dy="4" style="font-size:11px">op</tspan><tspan dy="-4">: operator speedup; p: operator's share of GPU step time; S</tspan><tspan dy="4" style="font-size:11px">step</tspan><tspan dy="-4">: projected step speedup.</tspan></text>
       <text class="N3" x="1224" y="216">Brief lease</text><text class="b" x="1224" y="242">on the target GPUs, or a</text><text class="b" x="1224" y="264">bounded mini-replay for</text><text class="b" x="1224" y="286">runtime and graph edits</text>
 
       <rect class="zn tl" x="284" y="372" width="1172" height="114" rx="9"/>
       <text class="h c-tl" x="308" y="414">Cross-layer edits</text><text class="b" x="308" y="440">a policy that needs</text><text class="b" x="308" y="462">a new kernel</text>
       <text class="h2" x="562" y="404">Measured kernel speedup drives the CPU simulation</text>
-      <rect class="bx vm w" x="562" y="418" width="178" height="48" rx="5"/><text class="h2 mid" x="651" y="448">Measured S<tspan dy="4" font-size="12">step</tspan></text><path class="ln tl" d="M740 442H776" marker-end="url(#a-tl)"/><rect class="bx sk w" x="780" y="418" width="396" height="48" rx="5"/><text class="h2 mid" x="978" y="448">Scales simulated GPU steps on CPU</text>
+      <rect class="bx vm w" x="562" y="418" width="178" height="48" rx="5"/><text class="h2 mid" x="651" y="448">Measured S<tspan dy="4" font-size="12">step</tspan></text><path class="ln tl" d="M740 442H776" marker-end="url(#a-tl)"/><rect class="bx sk w" x="780" y="418" width="396" height="48" rx="5"/><text class="h2 mid" x="978" y="448">CPU simulation: t<tspan dy="4" font-size="12">GPU</tspan><tspan dy="-4"> ← t</tspan><tspan dy="4" font-size="12">GPU</tspan><tspan dy="-4"> / S</tspan><tspan dy="4" font-size="12">step</tspan></text>
       <text class="N3" x="1224" y="432">Both, coupled</text><text class="b" x="1224" y="458">brief lease, then 0 GPUs</text>
     </svg></div>
   </div>
 </section>
 
 <section class="slide" id="s9" data-act="B">
+  <div class="head"><h2>Stage 3 Kernel Microbenchmark: Real Run Example</h2><p>From RL Rollouts on 4×MI300A (Round 8): locked workload shapes, one blind script run three times, and full-tensor checks.</p></div>
+  <div class="body">
+    <div class="col">
+      <div class="diff src" data-code="shapes"></div>
+      <div class="diff src" data-code="bench"></div>
+    </div>
+    <div class="col">
+      <div class="diff src">
+        <div class="diff-head"><b><i>3</i><code>./eval_gpu_bench</code></b><span>read-only, 31.4 GPU-s for all three runs</span></div>
+        <div class="sx"><svg class="fig" data-fig="bench" viewBox="0 0 670 308" role="img" aria-label="Kernel latency in microseconds for the same script run on the base commit, the candidate worktree, and the base commit again. Shape 0, decode, weight 55.3 percent: 123.2, 98.7, 121.1, speedup 1.25. Shape 1, decode, weight 28.5 percent: 121.7, 97.8, 121.7, speedup 1.24. Shape 2, mixed, weight 10.3 percent: 568.7, 567.8, 564.6, speedup 1.00. Shape 3, mixed, weight 5.8 percent: 569.2, 568.5, 568.5, speedup 1.00. Every output and state tensor matches exactly. The branch edits only the decode kernel, and the mixed shapes still count."></svg></div>
+      </div>
+      <dl class="strip">
+        <div><dt>1.20×</dt><dd>weighted operator S<sub>op</sub>, <span class="nb">needs ≥ 1.03×</span></dd></div>
+        <div><dt>1.024×</dt><dd>S<sub>step</sub> at 14% GPU share, <span class="nb">needs ≥ 1.001×</span></dd></div>
+        <div><dt class="tl">+142 tok/s</dt><dd>after Stage 4c, the patch <span class="nb">in Case Study 1</span></dd></div>
+      </dl>
+      <ul class="facts">
+        <li><b>Blind runs.</b> The harness swaps only <code>PYTHONPATH</code>. No variable tells the script which run is the candidate.</li>
+        <li><b>Locked entrypoint.</b> An AST check requires a function that already exists in <code>base_commit</code> and rejects <code>hasattr</code> or try-import probes.</li>
+        <li><b>Full tensors.</b> Each run saves every output and updated state tensor, so a scalar summary or skipped work fails.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s10" data-act="B">
   <div class="head"><h2>Stage 4: Multi-Tier Hardware Verification</h2><p>Three tiers in ascending GPU cost: each inspects what the cheaper one before it cannot see.</p></div>
   <div class="body">
     <div class="col">
       <ol class="tiers">
-        <li style="--c:var(--sky)"><i>4a</i><div class="t-h"><h3>Static Guard, Diff Review, and Startup Audit</h3><p><b>~0 GPU-s</b>then one server boot</p></div>
+        <li style="--c:var(--sky)"><i>4a</i><div class="t-h"><h3>Static Guard and Diff Review</h3><p><b>0 GPU-s</b>before booting GPUs</p></div>
           <ul><li><b>Static scan</b> of source and binaries blocks pinned-flag tampering, added environment or file reads, and trace lookahead.</li>
-          <li><b>Reviewer LLM with no shell</b> reads the diff, never the speedup. It rejects races, precision shortcuts, and undeclared edits.</li>
-          <li><b>Startup hooks</b> verify the live precision of KV and state pools, and collective size thresholds.</li></ul></li>
-        <li data-step="1" style="--c:var(--verm)"><i>4b</i><div class="t-h"><h3>Semantic Log-Probability Parity</h3><p><b>10–60 s</b>on the same server</p></div>
-          <ul><li>Compares token log-probabilities against the baseline in three regimes: <b>serial cold-cache</b>, <b>concurrent multi-request stress</b>, and <b>step-by-step autoregressive decoding</b>, plus streaming and cache-flush checks.</li></ul></li>
-        <li data-step="2" style="--c:var(--teal)"><i>4c</i><div class="t-h"><h3>Asymmetric Paired Replay and Live-Cache Check</h3><p><b>1–2 replays</b>of the full trace</p></div>
-          <ul><li>Replays the full causal trace and gates the gain against measured task noise σ. A <b>+1.9 s</b> parity check on the live cache follows before shutdown.</li></ul></li>
+          <li><b>Reviewer LLM with no shell</b> reads the diff, never the speedup. It rejects races, precision shortcuts, and undeclared edits.</li></ul></li>
+        <li data-step="1" style="--c:var(--verm)"><i>4b</i><div class="t-h"><h3>Semantic Log-Probability Parity</h3><p><b>10–60 s</b>on one booted server</p></div>
+          <ul><li><b>Single-request prefill</b> (cold cache): checks isolated forward-pass semantics.</li>
+          <li><b>Concurrent multi-request batching</b>: checks KV/state cache management and cross-request isolation.</li>
+          <li><b>Step-by-step decoding</b>: checks autoregressive decode semantics, end-of-sequence (EOS) stopping, and text output.</li></ul></li>
+        <li data-step="2" style="--c:var(--teal)"><i>4c</i><div class="t-h"><h3>Asymmetric Paired Replay</h3><p><b>1–2 replays</b>of the full trace</p></div>
+          <ul><li>Replays the full causal trace and gates the measured speedup against baseline replay noise σ.</li></ul></li>
       </ol>
       <p class="sum" data-step="3">Stages 3 and 4a filter <b>63.4%</b> of explored branches before any full GPU replay <span>(227 of 358 in our evaluation; full funnel in Backup B2).</span></p>
     </div>
@@ -387,7 +414,7 @@
   </div>
 </section>
 
-<section class="slide" id="s10" data-act="B">
+<section class="slide" id="s11" data-act="B">
   <div class="head"><h2>Failure Modes Caught by Multi-Tier Verification</h2><p>Real candidates from the 12 MI300A runs that looked faster in isolation yet carried subtle races, noise, or drift.</p></div>
   <div class="body">
     <div class="case">
@@ -428,7 +455,7 @@
   </div>
 </section>
 
-<section class="slide" id="s11" data-act="B">
+<section class="slide" id="s12" data-act="B">
   <div class="head"><h2>Stage 5: Online Re-Calibration, Ledger Memory, and Stopping</h2><p>How ServeEvolve compounds gains across rounds without stale models, repeated dead ends, or wasted GPU hours.</p></div>
   <div class="body">
     <div class="sx wide"><svg class="fig" viewBox="0 0 1456 204" role="img" aria-label="The closed loop. The simulator is re-calibrated, stages 2 to 4 diagnose, explore, and verify, every trial is appended to the ledger, and a stopping check asks whether headroom is left. If yes, the next round starts from re-calibration. If no, the search halts, and later drift in live traffic restarts it from the ledger.">
@@ -463,7 +490,7 @@
 </section>
 
 <!-- ==================== Act C: what it discovered ==================== -->
-<section class="slide" id="s12" data-act="C">
+<section class="slide" id="s13" data-act="C">
   <div class="head"><h2>Case Study 1: Cross-Vendor Hardware Specialization</h2><p>With identical vendor-agnostic prompts, ServeEvolve adapts to AMD MI300A cache hierarchy and NVIDIA GH200 NVLink buffers.</p></div>
   <div class="body cols">
     <div class="col" data-panes>
@@ -515,7 +542,7 @@
   </div>
 </section>
 
-<section class="slide" id="s13" data-act="C" data-steps="1">
+<section class="slide" id="s14" data-act="C" data-steps="1">
   <div class="head"><h2>Case Study 2: Shared-Prefix Deduplication in RL</h2><p>Replacing a hardcoded <code>prefix_len &lt;= 32</code> guard with a relative uncached-tail check unlocks 8-way GRPO sibling reuse.</p></div>
   <div class="body">
     <div class="col">
@@ -537,7 +564,7 @@
   </div>
 </section>
 
-<section class="slide" id="s14" data-act="C">
+<section class="slide" id="s15" data-act="C">
   <div class="head"><h2>Case Study 3: Multi-Round Cross-Layer Co-Evolution</h2><p>Across nine rounds on Interactive Chat (4×MI300A), early kernel speedups trigger re-calibration and expose new scheduler bottlenecks.</p></div>
   <div class="body">
     <div class="sx"><svg class="fig" data-fig="relay" viewBox="0 0 890 620" role="img" aria-label="Goodput by round: start 0.563, round 1 0.752, round 2 0.800, then re-calibration; rounds 3 and 4 blocked; round 5 0.815; round 6 filtered; round 7 rejected on the second replay; round 8 0.874; round 9 0.911."></svg></div>
@@ -553,7 +580,7 @@
 </section>
 
 <!-- ==================== Act D: results and open questions ==================== -->
-<section class="slide" id="s15" data-act="D">
+<section class="slide" id="s16" data-act="D">
   <div class="head"><h2>End-to-End Performance on MI300A and GH200</h2><p>Evaluated on Qwen3.8-27B (SGLang) across four 4×MI300A tasks and two 4×GH200 tasks (3 seeds each).<br>Baseline (1.00×): Best Bayesian flag sweep per task.</p></div>
   <div class="body">
     <div class="sx"><svg class="fig" data-fig="ladder" viewBox="0 0 660 600" role="img" aria-label="Geomean speedup: tuned flags 1.00, hardware-only agent 1.03, one round with the simulator 1.19, best of four such sessions 1.29, ServeEvolve 1.35 on optimization traces and 1.36 held out."></svg></div>
@@ -565,7 +592,7 @@
   </div>
 </section>
 
-<section class="slide" id="s16" data-act="D">
+<section class="slide" id="s17" data-act="D">
   <div class="head"><h2>Source-Code Contribution and Commit Breakdown</h2><p>Source-code edits drive most of the end-to-end gain, and they make flag changes worth more than on stock code.</p></div>
   <div class="body cols">
     <div class="col">
@@ -585,12 +612,12 @@
   </div>
 </section>
 
-<section class="slide" id="s17" data-act="D">
+<section class="slide" id="s18" data-act="D">
   <div class="head"><h2>Component Ablation Study</h2><p>Share of ServeEvolve's gain over tuned flags lost when removing counterfactual diagnosis, the ledger, or calibration.</p></div>
   <div class="body"><div class="sx"><svg class="fig" data-fig="ablate" viewBox="0 0 1456 620" role="img" aria-label="Gain lost. Without diagnosis: Chat 90 percent, RL 35 percent. Without the ledger: Chat 26, RL 67. Without calibration: Chat 9, RL 35."></svg></div></div>
 </section>
 
-<section class="slide" id="s18" data-act="D">
+<section class="slide" id="s19" data-act="D">
   <div class="head"><h2>Search Cost and Cluster Payback</h2><p>Mean incremental search cost across 12 MI300A runs at default stopping (P = 3), active GPU time breakdown, and cluster payback.</p></div>
   <div class="body cols">
     <div class="col">
@@ -605,7 +632,7 @@
   </div>
 </section>
 
-<section class="slide" id="s19" data-act="D">
+<section class="slide" id="s20" data-act="D">
   <div class="head"><h2>Adapting to Live Workload and Latency Drift</h2><p>When live chat traffic or latency targets shift abruptly, static tuned flags collapse while warm restarts from the ledger recover goodput.</p></div>
   <div class="body">
     <div class="sx"><svg class="fig" data-fig="drift" viewBox="0 0 1456 462" role="img" aria-label="Goodput on Interactive Chat, 0.864 before either change. Tighter latency targets: re-swept flags 0.304, inherited commits 0.615, early stop 0.714 for 92 dollars, full run 0.784 for 383 dollars. Doubled traffic: tuned flags 0.013, inherited commits 0.555, early stop 0.803 for 148 dollars, full run 0.843 for 443 dollars."></svg></div>
@@ -617,7 +644,7 @@
   </div>
 </section>
 
-<section class="slide" id="s20" data-act="D">
+<section class="slide" id="s21" data-act="D">
   <div class="head"><h2>Limitations and Open Research Questions</h2></div>
   <div class="body cols">
     <div class="out"><h3>What we evaluated, and where it stops</h3>
