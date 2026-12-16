@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* theme: the saved choice, else the system setting; set before first paint to avoid a flash */try{var t=localStorage.getItem("se-theme"),q=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");document.documentElement.setAttribute("data-theme",t==="dark"||t==="light"?t:(q&&q.matches?"dark":"light"))}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ServeEvolve Slides: An Autonomous Self-Improving LLM Serving System</title>
+<meta name="description" content="Slide deck for ServeEvolve, a serving system that evolves its own scheduler, cache, runtime, and GPU kernels in isolated staging and promotes only hardware-verified commits.">
+<meta property="og:title" content="ServeEvolve: slides">
+<meta property="og:description" content="How an LLM serving engine evolves its own scheduler and GPU kernels: fast CPU screening, directed diagnosis, and hardware-verified promotion.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://serveevolve.github.io/slides/">
+<link rel="canonical" href="https://serveevolve.github.io/slides/">
+<link rel="icon" type="image/svg+xml" href="../assets/img/ssail_logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
+<link rel="stylesheet" href="slides.css?v=2">
+<script defer src="../assets/js/data.js?v=3"></script>
+<script defer src="figures.js?v=1"></script>
+<script defer src="slides.js?v=1"></script>
+</head>
+<body>
+
+<!-- shared arrowheads and fills for the inline diagrams -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 .5 7.5 4 0 7.5z" class="f-ink"/></marker>
+  <marker id="a-cb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 .5 7.5 4 0 7.5z" class="f-cb"/></marker>
+  <marker id="a-vm" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 .5 7.5 4 0 7.5z" class="f-vm"/></marker>
+  <marker id="a-sk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 .5 7.5 4 0 7.5z" class="f-sk"/></marker>
+  <marker id="a-tl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 .5 7.5 4 0 7.5z" class="f-tl"/></marker>
+  <marker id="a-bd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 .5 7.5 4 0 7.5z" class="f-bd"/></marker>
+  <pattern id="h-bad" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" class="hatch-l"/></pattern>
+  <pattern id="h-mut" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" class="hatch-m"/></pattern>
+  <pattern id="c-kv" x="300" y="494" width="27.8" height="24" patternUnits="userSpaceOnUse"><rect width="24.8" height="24" rx="2.5" class="f-cb o60"/></pattern>
+  <pattern id="c-mat" width="14" height="14" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="11.5" height="11.5" rx="1.5" class="f-vm o80"/></pattern>
+</defs></svg>
+
+<header class="bar">
+  <a class="brand" href="../" title="Project page"><img src="../assets/img/ssail_logo.svg" alt="" width="26" height="26"><span>ServeEvolve</span></a>
+  <span class="where" id="where"><b>SSAIL</b><i aria-hidden="true"></i><span>UIUC</span></span>
+  <div class="ctl">
+    <a class="ib" id="btn-paper" href="../ServeEvolve.pdf" title="Paper (PDF)" aria-label="Paper (PDF)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h5.5L15 6v11.5H6zM11.5 2.5V6H15M8.5 10h4M8.5 13h4"/></svg></a>
+    <button class="ib" id="btn-grid" type="button" title="Overview (O)" aria-label="Slide overview"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 4h5.5v5H3zM11.5 4H17v5h-5.5zM3 12h5.5v5H3zM11.5 12H17v5h-5.5z"/></svg></button>
+    <button class="ib" id="btn-full" type="button" title="Fullscreen (F)" aria-label="Toggle fullscreen"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5h-4v4M12.5 3.5h4v4M7.5 16.5h-4v-4M12.5 16.5h4v-4"/></svg></button>
+    <button class="ib" id="btn-help" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.2"/><path d="M7.9 7.9c.2-1.2 1-1.9 2.2-1.9 1.3 0 2.2.8 2.2 1.9 0 1.6-2.2 1.7-2.2 3.3M10.1 13.9v.1"/></svg></button>
+    <button class="ib theme-btn" type="button" aria-label="Toggle dark mode" title="Dark mode (T)" aria-pressed="false"><svg class="ti-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="ti-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="ib" id="btn-prev" type="button" title="Back" aria-label="Back"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l-5 5 5 5"/></svg></button>
+    <span class="count" id="count" aria-live="polite">1 <span>/ 20</span></span>
+    <button class="ib" id="btn-next" type="button" title="Next" aria-label="Next"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l5 5-5 5"/></svg></button>
+  </div>
+</header>
+
+<main id="deck">
+<noscript><p style="padding:6rem 4rem">This deck needs JavaScript. All of its content is also in the <a href="../ServeEvolve.pdf">paper (PDF)</a> and on the <a href="../">project page</a>.</p></noscript>
+
+<!-- ==================== Act A: the problem ==================== -->
+<section class="slide" id="s1" data-act="A" data-name="ServeEvolve">
+  <div class="cover">
+    <a class="masthead" href="https://supercomputing-system-ai-lab.github.io/" target="_blank" rel="noopener"><img src="../assets/img/ssail_logo.svg" alt="" width="36" height="36"><span><b>SSAIL</b><i aria-hidden="true"></i>Supercomputing System and AI Lab, University of Illinois Urbana-Champaign</span></a>
+    <div class="mh-rule" aria-hidden="true"></div>
+    <h1>ServeEvolve</h1>
+    <p class="st">An Autonomous Self-Improving LLM Serving System</p>
+    <p class="q">Can a live LLM serving system diagnose shifting hardware and workload bottlenecks and safely evolve its own scheduler, cache, runtime, and GPU kernels — at zero production overhead?</p>
+    <p class="au"><span>Banghao Chi</span><span>Roy Alameh</span><span>Miguel Aenlle</span><span>Xinyu Lian</span><span>Jiahuan Yu</span><span>Minjia Zhang</span></p>
+    <p class="af">Supercomputing System and AI Lab (SSAIL), University of Illinois Urbana-Champaign</p>
+    <p class="go"><kbd>Space</kbd> or <kbd>→</kbd> to advance, <kbd>O</kbd> for the overview, <kbd>?</kbd> for all shortcuts</p>
+  </div>
+</section>
+
+<section class="slide" id="s2" data-act="A">
+  <div class="head"><h2>One request, two planes</h2><p>Launch flags reach only the knobs someone already exposed. Anything hardcoded inside either plane is out of their reach.</p></div>
+  <div class="body"><div class="sx">
+    <svg class="fig" viewBox="0 0 1456 650" role="img" aria-label="A request passes through a CPU control plane (waiting queue, scheduler and chunking, KV and recurrent state cache) and a GPU data plane (prefill forward, decode loop, four-way AllReduce). Below, KV cache can resume from any token, while recurrent state can resume only from a surviving snapshot taken every 64 tokens.">
+      <g>
+        <rect class="zn cb" width="1456" height="196" rx="10"/>
+        <text class="h c-cb" x="28" y="46">Control plane</text><text class="b" x="28" y="70">CPU, Python</text>
+        <text class="s" x="28" y="108">Decides who runs next,</text><text class="s" x="28" y="128">how to split prompts,</text><text class="s" x="28" y="148">and what stays cached</text>
+        <text class="x end" x="290" y="86">request</text><circle class="f-cb" cx="246" cy="98" r="5"/><path class="ln cb" d="M251 98H296" marker-end="url(#a-cb)"/>
+        <rect class="bx cb w" x="300" y="24" width="340" height="148" rx="7"/>
+        <text class="h2" x="320" y="53">Waiting queue</text>
+        <rect class="f-cb" x="320" y="70" width="292" height="8" rx="2"/><rect class="f-cb o60" x="320" y="83" width="58" height="8" rx="2"/><rect class="f-cb o80" x="320" y="96" width="120" height="8" rx="2"/><rect class="f-cb o45" x="320" y="109" width="36" height="8" rx="2"/><rect class="f-cb o60" x="320" y="122" width="186" height="8" rx="2"/>
+        <text class="s" x="320" y="156">who enters the batch</text>
+        <path class="ln cb" d="M640 98H682" marker-end="url(#a-cb)"/>
+        <rect class="bx cb w" x="686" y="24" width="340" height="148" rx="7"/>
+        <text class="h2" x="706" y="53">Scheduler and chunking</text>
+        <g><rect class="f-cb" x="706" y="82" width="58" height="36" rx="3"/><rect class="f-cb" x="804" y="82" width="58" height="36" rx="3"/><rect class="f-cb" x="902" y="82" width="58" height="36" rx="3"/>
+        <g class="f-sl"><rect x="770" y="82" width="6" height="36" rx="1.5"/><rect x="781" y="82" width="6" height="36" rx="1.5"/><rect x="792" y="82" width="6" height="36" rx="1.5"/><rect x="868" y="82" width="6" height="36" rx="1.5"/><rect x="879" y="82" width="6" height="36" rx="1.5"/><rect x="890" y="82" width="6" height="36" rx="1.5"/><rect x="966" y="82" width="6" height="36" rx="1.5"/><rect x="977" y="82" width="6" height="36" rx="1.5"/><rect x="988" y="82" width="6" height="36" rx="1.5"/></g></g>
+        <text class="s" x="706" y="156">long prompts chunked between decodes</text>
+        <path class="ln cb" d="M1026 98H1068" marker-end="url(#a-cb)"/>
+        <rect class="bx cb w" x="1072" y="24" width="340" height="148" rx="7"/>
+        <text class="h2" x="1092" y="53">Radix KV and state cache</text>
+        <path class="ln cb" d="M1100 100L1168 82M1100 100L1168 118M1168 82L1240 74M1168 82L1240 94M1168 118L1240 120"/>
+        <circle class="f-cb" cx="1100" cy="100" r="7"/><circle class="f-cb" cx="1168" cy="82" r="7"/><circle class="f-cb" cx="1168" cy="118" r="7"/><circle class="f-cb" cx="1240" cy="74" r="7"/><circle class="f-cb" cx="1240" cy="94" r="7"/><circle class="ring cb" cx="1240" cy="121" r="6"/>
+        <text class="x" x="1258" y="126">evicted</text>
+        <text class="s" x="1092" y="156">what stays, what gets evicted</text>
+      </g>
+      <g data-step="1">
+        <rect class="zn vm" y="236" width="1456" height="196" rx="10"/>
+        <text class="h c-vm" x="28" y="282">Data plane</text><text class="b" x="28" y="306">GPU kernels and runtime</text>
+        <text class="s" x="28" y="344">Runs the matrix math,</text><text class="s" x="28" y="364">attention, and cross-GPU</text><text class="s" x="28" y="384">collectives</text>
+        <rect class="bx vm w" x="300" y="260" width="340" height="148" rx="7"/>
+        <text class="h2" x="320" y="289">Prefill forward</text>
+        <g transform="translate(320 306)"><rect width="140" height="56" fill="url(#c-mat)"/><g transform="translate(168 0)"><rect width="56" height="56" fill="url(#c-mat)"/></g><g transform="translate(238 0)"><rect width="56" height="56" fill="url(#c-mat)"/></g><text class="b mid" x="154" y="34">×</text><text class="b mid" x="231" y="34">=</text></g>
+        <text class="s" x="320" y="392">reads the whole prompt</text>
+        <path class="ln vm" d="M640 334H682" marker-end="url(#a-vm)"/>
+        <rect class="bx vm w" x="686" y="260" width="340" height="148" rx="7"/>
+        <text class="h2" x="706" y="289">Decode loop</text>
+        <g class="f-vm"><rect x="706" y="326" width="22" height="26" rx="3"/><rect x="733" y="326" width="22" height="26" rx="3"/><rect x="760" y="326" width="22" height="26" rx="3"/><rect x="787" y="326" width="22" height="26" rx="3"/><rect x="814" y="326" width="22" height="26" rx="3"/><rect x="841" y="326" width="22" height="26" rx="3"/><rect x="868" y="326" width="22" height="26" rx="3"/></g><rect class="bx vm dash" x="896" y="326" width="22" height="26" rx="3"/>
+        <path class="ln vm" d="M879 322C882 302 904 302 906 321" marker-end="url(#a-vm)"/>
+        <text class="s" x="706" y="392">writes one token per step</text>
+        <path class="ln vm" d="M1026 334H1068" marker-end="url(#a-vm)"/>
+        <rect class="bx vm w" x="1072" y="260" width="340" height="148" rx="7"/>
+        <text class="h2" x="1092" y="289">TP=4 AllReduce</text>
+        <path class="ln vm" d="M1112 337H1352M1112 337C1170 296 1294 296 1352 337"/>
+        <g class="f-vm"><rect x="1094" y="320" width="36" height="34" rx="4"/><rect x="1174" y="320" width="36" height="34" rx="4"/><rect x="1254" y="320" width="36" height="34" rx="4"/><rect x="1334" y="320" width="36" height="34" rx="4"/></g>
+        <text class="s" x="1092" y="392">four GPUs sync in every layer</text>
+        <path class="ln cb" d="M770 172V256" marker-end="url(#a-cb)"/><text class="b end" x="758" y="222">batch</text>
+        <path class="ln vm" d="M942 260V176" marker-end="url(#a-vm)"/><text class="b" x="954" y="222">next tokens</text>
+      </g>
+      <g data-step="2">
+        <text class="h" x="28" y="488">Two kinds of memory</text>
+        <text class="s" x="28" y="514">Qwen3.8-27B interleaves</text><text class="s" x="28" y="534">three linear-attention layers</text><text class="s" x="28" y="554">with each standard one</text>
+        <text x="300" y="482"><tspan class="h2" font-weight="600">KV cache:</tspan> one entry per token, so a request can resume at any of them</text>
+        <rect x="300" y="494" width="1112" height="24" fill="url(#c-kv)"/>
+        <text x="300" y="574"><tspan font-weight="600">Recurrent state:</tspan> one fixed-size snapshot every 64 tokens, like a save point</text>
+        <path class="axis" d="M300 598H1412"/>
+        <path class="ln bd t3" d="M967 598H1304"/>
+        <g class="f-cb"><path d="M522.4 587l11 11-11 11-11-11z"/><path d="M744.8 587l11 11-11 11-11-11z"/><path d="M967.2 587l11 11-11 11-11-11z"/></g>
+        <path class="ring bd" d="M1189.6 588l10 10-10 10-10-10z"/>
+        <text class="ax mid" x="522" y="630">64</text><text class="ax mid" x="745" y="630">128</text><text class="ax mid" x="967" y="630">192</text>
+        <text class="x mid" x="1190" y="578">evicted</text>
+        <text class="b mid" x="1148" y="630">recompute from the last save point</text>
+        <path class="ln" d="M1308 488V604"/><circle class="f-tl dot" cx="1308" cy="506" r="8"/>
+        <text class="b end" x="1300" y="482">next turn resumes here</text>
+      </g>
+    </svg>
+  </div></div>
+</section>
+
+<section class="slide" id="s3" data-act="A">
+  <div class="head"><h2>Same engine, same GPUs, four jobs — the bottleneck moves</h2><p>Qwen3.8-27B on SGLang and 4×MI300A throughout. Bars show which plane holds the score back in what-if simulations.</p></div>
+  <div class="body"><div class="sx"><svg class="fig" data-fig="tasks" viewBox="0 0 1456 650" role="img" aria-label="Share of counterfactual sensitivity, control plane versus data plane: Chat 66 to 34 percent, RL 7 to 93, Coding Turn 34 to 66, Coding Batch 46 to 54. Best swept flags gain 1.05 to 1.19 times over stock defaults."></svg></div></div>
+</section>
+
+<section class="slide" id="s4" data-act="A">
+  <div class="head"><h2>Three obvious fixes, three walls</h2><p>Every number is a geomean over four tasks, relative to <em>Best swept</em>: a 32-trial Bayesian flag sweep per task.</p></div>
+  <div class="body"><div class="sx">
+    <svg class="fig" viewBox="0 0 1456 650" role="img" aria-label="A 24-hour flag sweep reaches 1.00 times because source code stays frozen. A hardware-only agent reaches 1.03 times because each replay takes 26.5 to 44.9 minutes. Simulator-only search reaches 1.43 times in simulation and 0.98 times on real GPUs. Evolution must therefore be fast, directed, and safe.">
+      <g>
+        <text class="sf" x="0" y="26">Sweep flags for 24 hours</text><text class="s" x="0" y="52">24h Flag Sweep</text>
+        <rect class="bx" x="0" y="70" width="456" height="142" rx="7"/>
+        <g class="axis"><path d="M24 98H206M24 120H206M24 142H206M24 164H206M24 186H206"/></g>
+        <g class="f-sl dot"><circle cx="62" cy="98" r="8"/><circle cx="158" cy="120" r="8"/><circle cx="96" cy="142" r="8"/><circle cx="186" cy="164" r="8"/><circle cx="46" cy="186" r="8"/></g>
+        <rect class="bx p" x="252" y="92" width="180" height="98" rx="5"/>
+        <g class="f-r2"><rect x="268" y="108" width="96" height="7" rx="2"/><rect x="280" y="122" width="76" height="7" rx="2"/><rect x="280" y="136" width="108" height="7" rx="2"/><rect x="268" y="150" width="62" height="7" rx="2"/></g>
+        <text class="x" x="268" y="179">engine source</text>
+        <path class="ln" d="M397 117v-7a8 8 0 0 1 16 0v7"/><rect class="f-ink" x="393" y="117" width="24" height="18" rx="3"/>
+        <path class="ln bd" d="M228 212V246" marker-end="url(#a-bd)"/>
+        <rect class="zn bd" y="250" width="456" height="52" rx="5"/><rect y="250" width="456" height="52" rx="5" fill="url(#h-bad)"/><rect class="f-pp" x="98" y="260" width="260" height="32" rx="4"/><text class="h2 c-bd mid" x="228" y="282">Source code stays frozen</text>
+        <text class="N" x="-3" y="376">1.00×</text>
+        <text class="b" x="0" y="408">24 h of trials from stock defaults only</text><text class="b" x="0" y="430">matches the 32-trial sweep</text>
+      </g>
+      <g data-step="1" transform="translate(500 0)">
+        <text class="sf" x="0" y="26">Let an agent edit on real GPUs</text><text class="s" x="0" y="52">SA-HW: a single coding agent, hardware only</text>
+        <rect class="bx" x="0" y="70" width="456" height="142" rx="7"/>
+        <text class="x" x="18" y="98">one 4-GPU node, held for the whole loop</text>
+        <rect class="bx p" x="18" y="112" width="84" height="46" rx="4"/><rect x="18" y="112" width="84" height="46" rx="4" fill="url(#h-mut)"/><rect class="f-vm" x="106" y="112" width="140" height="46" rx="4"/><rect class="bx p" x="250" y="112" width="62" height="46" rx="4"/><rect x="250" y="112" width="62" height="46" rx="4" fill="url(#h-mut)"/><rect class="f-vm" x="316" y="112" width="122" height="46" rx="4"/>
+        <text class="on mid" x="176" y="141">replay</text><text class="on mid" x="377" y="141">replay</text>
+        <text class="s" x="18" y="188">LLM thinks, GPUs idle</text><text class="s end" x="438" y="188">26.5–44.9 min each</text>
+        <path class="ln bd" d="M228 212V246" marker-end="url(#a-bd)"/>
+        <rect class="zn bd" y="250" width="456" height="52" rx="5"/><rect y="250" width="456" height="52" rx="5" fill="url(#h-bad)"/><rect class="f-pp" x="66" y="260" width="324" height="32" rx="4"/><text class="h2 c-bd mid" x="228" y="282">Every test costs tens of minutes</text>
+        <text class="N" x="-3" y="376">1.03×</text>
+        <text class="b" x="0" y="408">11 of 12 runs end with</text><text class="b" x="0" y="430">no verified gain at all</text>
+      </g>
+      <g data-step="2" transform="translate(1000 0)">
+        <text class="sf" x="0" y="26">Search inside a simulator</text><text class="s" x="0" y="52">Engram: many generations, no hardware checks</text>
+        <rect class="bx" x="0" y="70" width="456" height="142" rx="7"/>
+        <rect class="zn sk" x="18" y="84" width="150" height="114" rx="4"/><text class="x" x="28" y="104">calibrated shapes</text>
+        <path class="ln pl t3" d="M28 178C90 172 130 160 168 148S290 98 350 92"/><path class="ln bd t3 dash" d="M168 148C204 138 222 146 250 160S320 188 350 190"/>
+        <text class="b" x="362" y="97">simulated</text><text class="b" x="362" y="195">real GPUs</text>
+        <path class="ln bd" d="M228 212V246" marker-end="url(#a-bd)"/>
+        <rect class="zn bd" y="250" width="456" height="52" rx="5"/><rect y="250" width="456" height="52" rx="5" fill="url(#h-bad)"/><rect class="f-pp" x="66" y="260" width="324" height="32" rx="4"/><text class="h2 c-bd mid" x="228" y="282">Search exploits simulator error</text>
+        <text class="N c-pl" x="-3" y="376">1.43×</text><path class="ln" d="M192 354H244" marker-end="url(#a-ink)"/><text class="N" x="262" y="376">0.98×</text>
+        <text class="b" x="0" y="408">simulated</text><text class="b" x="265" y="408">on real GPUs</text><text class="b" x="0" y="430">8 of 12 runs OOM, stall, or crash</text>
+      </g>
+      <g data-step="3">
+        <path class="heavy" d="M0 480H1456"/>
+        <text class="b" x="0" y="512">So open-ended evolution of engine code has to be</text>
+        <g class="it"><text class="sf" x="0" y="566" style="font-size:44px">Fast</text><text class="sf" x="500" y="566" style="font-size:44px">Directed</text><text class="sf" x="1000" y="566" style="font-size:44px">Safe</text></g>
+        <text class="b" x="0" y="602">Screen an idea in about a minute,</text><text class="b" x="0" y="625">without holding a GPU</text>
+        <text class="b" x="500" y="602">Find out what limits the workload</text><text class="b" x="500" y="625">before touching any code</text>
+        <text class="b" x="1000" y="602">Let real hardware decide</text><text class="b" x="1000" y="625">what gets promoted</text>
+      </g>
+    </svg>
+  </div></div>
+</section>
+
+<!-- ==================== Act B: the method ==================== -->
+<section class="slide" id="s5" data-act="B">
+  <div class="head"><h2>The loop: think on CPU, prove on GPU</h2><p>Live traffic stays on the last verified commit. Everything else happens in isolated staging.</p></div>
+  <div class="body"><div class="sx">
+    <svg class="fig" viewBox="0 0 1456 660" role="img" aria-label="Three tiers. Live serving runs only promoted commits at zero overhead. CPU-only staging runs five stages: calibrate, diagnose and plan, explore four worktrees, verify, promote or stop. On-demand GPUs are leased by stages one to four. An append-only ledger spans all rounds. Promotion triggers re-calibration, 52 times across 12 runs.">
+      <rect class="bx tl" x="1" y="1" width="1454" height="88" rx="9"/>
+      <text class="h" x="26" y="38">Live serving</text><text class="b" x="26" y="64">0% overhead, promoted commits only</text>
+      <rect class="bx w" x="430" y="18" width="250" height="54" rx="6"/><text class="h2 mid" x="555" y="41">Drift monitor</text><text class="s mid" x="555" y="61">triggers a warm restart</text>
+      <rect class="bx w" x="1154" y="18" width="252" height="54" rx="6"/><text class="h2 mid" x="1280" y="41">Serving engine</text><text class="s mid" x="1280" y="61">last verified commit</text>
+      <path class="ln" d="M1154 45H686" marker-end="url(#a-ink)"/><text class="s mid" x="918" y="36">telemetry and captured traces</text>
+      <path class="ln mu dash" d="M0 109H1456"/><text class="s it" x="26" y="130">isolation boundary</text>
+      <rect class="bx p" x="1" y="142" width="1454" height="288" rx="9"/>
+      <text class="h" x="26" y="174">CPU-only staging</text>
+      <path class="ln cb dash" d="M555 72V216" marker-end="url(#a-cb)"/>
+      <rect class="bx vm" x="1" y="450" width="1454" height="104" rx="9"/><text class="h end" x="1432" y="498">On-demand GPUs</text><text class="s end" x="1432" y="522">leased for ground truth only,</text><text class="s end" x="1432" y="541">never while an LLM is thinking</text>
+      <rect class="bx p" x="1" y="574" width="1454" height="82" rx="9"/><text class="h" x="26" y="609">Append-only ledger</text><text class="b" x="26" y="634">shared memory across rounds</text>
+      <g class="f-sl"><circle cx="352" cy="615" r="5"/><circle cx="352" cy="615" r="5"/></g><path class="axis" d="M352 615H1406"/>
+      <g class="f-sl dot"><circle cx="352" cy="615" r="7"/><circle cx="616" cy="615" r="7"/><circle cx="880" cy="615" r="7"/><circle cx="1143" cy="615" r="7"/></g>
+      <text class="s" x="366" y="604">attributed bottleneck</text><text class="s" x="630" y="604">simulated gain</text><text class="s" x="894" y="604">measured gain</text><text class="s" x="1157" y="604">why it was rejected</text>
+
+      <g data-step="1">
+        <rect class="bx w" x="50" y="220" width="252" height="192" rx="7"/><circle class="f-ink" cx="78" cy="250" r="14"/><text class="on mid" x="78" y="256">1</text><text class="h" x="102" y="257">Calibrate</text>
+        <text class="b" x="66" y="294">Fit a step-time model</text><text class="b" x="66" y="316">for the CPU simulator</text><text class="b" x="66" y="338">from one GPU replay</text>
+        <rect class="zn sk" x="66" y="368" width="64" height="28" rx="14"/><text class="h2 mid" x="98" y="388">Fast</text>
+        <path class="ln vm" d="M176 412V466" marker-end="url(#a-vm)"/><rect class="bx vm w" x="50" y="470" width="252" height="64" rx="6"/><text class="h2 mid" x="176" y="497">Baseline replays</text><text class="s mid" x="176" y="518">and shape probes</text>
+      </g>
+      <g data-step="2">
+        <path class="ln sk" d="M302 316H325" marker-end="url(#a-sk)"/>
+        <rect class="bx w" x="328" y="220" width="252" height="192" rx="7"/><circle class="f-ink" cx="356" cy="250" r="14"/><text class="on mid" x="356" y="256">2</text><text class="h" x="380" y="257">Diagnose, plan</text>
+        <text class="b" x="344" y="294">What-if simulations</text><text class="b" x="344" y="316">plus source reading,</text><text class="b" x="344" y="338">then four hypotheses</text>
+        <rect class="zn sk" x="344" y="368" width="92" height="28" rx="14"/><text class="h2 mid" x="390" y="388">Directed</text>
+        <path class="ln vm" d="M454 412V466" marker-end="url(#a-vm)"/><rect class="bx vm w" x="328" y="470" width="252" height="64" rx="6"/><text class="h2 mid" x="454" y="497">Kernel profile</text><text class="s mid" x="454" y="518">cached across rounds</text>
+      </g>
+      <g data-step="3">
+        <path class="ln sk" d="M580 316H603" marker-end="url(#a-sk)"/>
+        <rect class="bx w" x="606" y="220" width="252" height="192" rx="7"/><circle class="f-ink" cx="634" cy="250" r="14"/><text class="on mid" x="634" y="256">3</text><text class="h" x="658" y="257">Explore</text>
+        <text class="b" x="622" y="294">Four git worktrees, each</text><text class="b" x="622" y="316">on the cheapest test</text><text class="b" x="622" y="338">that can judge it</text>
+        <rect class="zn sk" x="622" y="368" width="64" height="28" rx="14"/><text class="h2 mid" x="654" y="388">Fast</text><rect class="zn sk" x="694" y="368" width="92" height="28" rx="14"/><text class="h2 mid" x="740" y="388">Directed</text>
+        <path class="ln vm" d="M732 412V466" marker-end="url(#a-vm)"/><rect class="bx vm w" x="606" y="470" width="252" height="64" rx="6"/><text class="h2 mid" x="732" y="497">Microbenchmark</text><text class="s mid" x="732" y="518">or bounded mini-replay</text>
+      </g>
+      <g data-step="4">
+        <path class="ln sk" d="M858 316H881" marker-end="url(#a-sk)"/>
+        <rect class="bx w" x="884" y="220" width="252" height="192" rx="7"/><circle class="f-ink" cx="912" cy="250" r="14"/><text class="on mid" x="912" y="256">4</text><text class="h" x="936" y="257">Verify</text>
+        <text class="b" x="900" y="294">Diff review, semantic</text><text class="b" x="900" y="316">parity, then two full</text><text class="b" x="900" y="338">paired replays</text>
+        <rect class="zn sk" x="900" y="368" width="64" height="28" rx="14"/><text class="h2 mid" x="932" y="388">Safe</text>
+        <path class="ln vm" d="M1010 412V466" marker-end="url(#a-vm)"/><rect class="bx vm w" x="884" y="470" width="252" height="64" rx="6"/><text class="h2 mid" x="1010" y="497">Parity checks</text><text class="s mid" x="1010" y="518">and full trace replays</text>
+      </g>
+      <g data-step="5">
+        <path class="ln sk" d="M1136 316H1159" marker-end="url(#a-sk)"/>
+        <rect class="bx tl" x="1162" y="220" width="252" height="192" rx="7"/><circle class="f-ink" cx="1190" cy="250" r="14"/><text class="on mid" x="1190" y="256">5</text><text class="h" x="1214" y="257">Promote or stop</text>
+        <text class="b" x="1178" y="294">Ship the commit, then</text><text class="b" x="1178" y="316">re-calibrate: the engine</text><text class="b" x="1178" y="338">is faster, the model stale</text>
+        <path class="ln tl t3" d="M1330 220V79" marker-end="url(#a-tl)"/><text class="h2" x="1344" y="130">promote</text>
+        <path class="ln sk t3" d="M1240 220V190H176V214" marker-end="url(#a-sk)"/>
+        <rect class="zn n" x="690" y="176" width="436" height="28"/><text class="h2 mid" x="908" y="196">re-calibrate and repeat: 52 times in 12 runs</text>
+      </g>
+    </svg>
+  </div></div>
+</section>
+
+<section class="slide" id="s6" data-act="B">
+  <div class="head"><h2>Fast: run the real scheduler, fake only the GPU</h2><p>Every scheduler or cache edit runs as written, so there is nothing to port back into the engine.</p></div>
+  <div class="body"><div class="sx">
+    <svg class="fig" viewBox="0 0 1456 660" role="img" aria-label="Left: a standalone simulator re-implements the scheduler and cache as mocks over a static operator table. Right: the in-situ twin runs the engine's own scheduler, radix cache, and KV and Mamba pools on CPU and replaces only the GPU forward pass with a predicted step latency. A GPU replay takes 26.5 to 44.9 minutes; the CPU twin takes 65 to 138 seconds, 12 to 31 times faster.">
+      <text class="sf" x="0" y="26">Standalone mock simulator</text><text class="s" x="0" y="52">for example Vidur or DynoSim</text>
+      <rect class="bx p" x="0" y="74" width="520" height="328" rx="9"/>
+      <rect class="bx dash w" x="24" y="100" width="180" height="150" rx="6"/><text class="h2 mid" x="114" y="140">Real engine</text><text class="s mid" x="114" y="168">scheduler, cache,</text><text class="s mid" x="114" y="188">allocators</text><text class="s mid it" x="114" y="222">never executed</text>
+      <path class="ln bd dash" d="M204 175H290" marker-end="url(#a-bd)"/><text class="s mid" x="247" y="164">port by</text><text class="s mid" x="247" y="197">hand</text>
+      <rect class="bx bd" x="296" y="100" width="200" height="66" rx="6"/><text class="h2 mid" x="396" y="139">Mock scheduler</text>
+      <rect class="bx bd" x="296" y="184" width="200" height="66" rx="6"/><text class="h2 mid" x="396" y="223">Mock cache</text>
+      <rect class="bx" x="24" y="272" width="472" height="46" rx="6"/><text class="h2 mid" x="260" y="301">Static operator table</text>
+      <text class="b" x="24" y="348">SGLang's static roofline misses real step time by</text><text class="b" x="24" y="371">32–70% on GH200, and goes stale after a kernel edit</text>
+
+      <text class="sf" x="590" y="26">In-situ CPU twin</text><text class="s" x="590" y="52">the candidate's own worktree, running as an SGLang process with zero GPUs</text>
+      <rect class="bx sk" x="590" y="74" width="866" height="328" rx="9"/>
+      <text class="b" x="616" y="108">Real engine code, unmodified</text>
+      <rect class="bx cb w" x="616" y="122" width="262" height="76" rx="6"/><text class="m mid" x="747" y="155" font-weight="600">scheduler.py</text><text class="s mid" x="747" y="180">queueing, chunking, batching</text>
+      <rect class="bx cb w" x="892" y="122" width="262" height="76" rx="6"/><text class="h2 mid" x="1023" y="155">Radix cache</text><text class="s mid" x="1023" y="180">prefix match and eviction</text>
+      <rect class="bx cb w" x="1168" y="122" width="262" height="76" rx="6"/><text class="h2 mid" x="1299" y="155">KV and Mamba pools</text><text class="s mid" x="1299" y="180">real allocators, real limits</text>
+      <path class="ln cb" d="M747 198V254" marker-end="url(#a-cb)"/><text class="b" x="760" y="232">batch</text>
+      <rect class="f-sk" x="616" y="258" width="262" height="76" rx="6"/><text class="m on mid" x="747" y="291">forward(batch)</text><text class="on mid" x="747" y="315" style="font-weight:500;font-size:15px">intercepted by a hook</text>
+      <path class="ln sk" d="M878 296H934" marker-end="url(#a-sk)"/>
+      <rect class="bx sk w" x="938" y="258" width="216" height="76" rx="6"/><text class="h2 mid" x="1046" y="291">Predict step time</text><text class="s mid" x="1046" y="315">from the batch shape</text>
+      <path class="ln sk" d="M1154 296H1210" marker-end="url(#a-sk)"/>
+      <rect class="bx sk w" x="1214" y="258" width="216" height="76" rx="6"/><text class="h2 mid" x="1322" y="291">Advance virtual clock</text><text class="s mid" x="1322" y="315">no tensor is computed</text>
+      <path class="ln sk" d="M1322 334V372H600V160H612" marker-end="url(#a-sk)"/><text class="b mid" x="984" y="391">next scheduling step</text>
+
+      <path class="hair" d="M0 436H1456"/>
+      <text class="h" x="0" y="470">One full trace replay, drawn to scale</text>
+      <text class="b" x="0" y="507">4 GPUs</text><rect class="f-vm gx" x="84" y="488" width="601" height="28" rx="3"/><rect class="f-vm o45 gx" x="687" y="488" width="417" height="28" rx="3"/><text class="on" x="98" y="508">26.5 to 44.9 min</text>
+      <text class="b" x="0" y="559">CPU twin</text><rect class="f-sk gx" x="84" y="540" width="24.6" height="28" rx="2"/><rect class="f-sk o45 gx" x="110" y="540" width="26" height="28" rx="2"/><text class="v" x="150" y="560">65 to 138 s</text>
+      <text class="s" x="84" y="604">Solid: fastest task. Light: up to the slowest task.</text>
+      <text class="N" x="1180" y="540" style="font-size:72px">12–31×</text><text class="b" x="1184" y="572">faster screening, zero GPUs</text>
+    </svg>
+  </div></div>
+</section>
+
+<section class="slide" id="s7" data-act="B">
+  <div class="head"><h2>Can you trust the fake GPU?</h2><p>It is accurate where it was calibrated, keeps bigger batches slower where it was not, and charges for slow Python.</p></div>
+  <div class="body cols">
+    <div class="col"><h3 class="h3">Outside the calibrated range<small>Schematic curves. Error ranges measured across MI300A tasks.</small></h3><div class="sx"><svg class="fig" data-fig="hull" viewBox="0 0 700 400" role="img" aria-label="Schematic: inside the calibrated range both predictors follow the measured step latency. Beyond it, a pure tree model flattens into a horizontal line while the ridge plus monotone tree hybrid keeps rising."></svg></div></div>
+    <div class="col"><h3 class="h3">A quadratic queue scan injected into the scheduler<small>Change in RL throughput, 4×MI300A</small></h3><div class="sx"><svg class="fig" data-fig="scan" viewBox="0 0 700 400" role="img" aria-label="Throughput change after injecting an O of N squared queue scan: real GPUs minus 37.1 percent, CPU-coupled clock minus 40.3 percent, zero-CPU clock minus 0.2 percent."></svg></div></div>
+    <dl class="strip">
+      <div><dt>1.8–4.1%</dt><dd>step-latency error inside the calibrated range</dd></div>
+      <div><dt>max(t<sub>CPU</sub>, t<sub>GPU</sub>)</dt><dd>is how far each step moves the clock, as overlap scheduling does</dd></div>
+      <div><dt>95%</dt><dd>top-2 precision within a round, over 51 candidates also run on GPUs</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="slide" id="s8" data-act="B">
+  <div class="head"><h2>Directed: ask “what if?” before touching code</h2><p>Eight parallel CPU simulations measure where headroom is. Source and profiler reading finds out why.</p></div>
+  <div class="body">
+    <div class="col"><h3 class="h3">One baseline, then relax one limit at a time<small>Schematic response for a workload bound by GPU execution</small></h3><div class="sx"><svg class="fig" data-fig="probes" viewBox="0 0 740 500" role="img" aria-label="Schematic list of the eight simulations: baseline, 8 times the cache, 4 times the admission slots, finer prefill pacing, a different queue order, larger cache and admission together, free host CPU, and GPU steps twice as fast. The last one moves the objective most."></svg></div></div>
+    <div class="col" style="gap:1.6rem">
+      <div class="pair">
+        <div class="said" style="--c:var(--sky)"><h3>Probes say how much</h3><p>If nothing moves the objective beyond replay noise, the workload is saturated and the search stops.</p></div>
+        <div class="said" style="--c:var(--navy)"><h3>Source reading says why</h3><p>A hardcoded threshold has no knob to relax, so only the code reveals it.</p></div>
+      </div>
+      <div><h3 class="h3">Finding the true mechanism, 12 blinded cases<small>Share of 36 evaluations correct (3 seeds each)</small></h3><div class="sx" style="margin-top:.6rem"><svg class="fig" data-fig="diag" viewBox="0 0 640 220" role="img" aria-label="Mechanism accuracy: probes only 50.0 percent, source only 69.4 percent, both 80.6 percent."></svg></div></div>
+      <p class="note" style="font-size:1.0625rem"><b>0.0% false positives</b> on the saturated cases, where the right answer is to stop.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s9" data-act="B">
+  <div class="head"><h2>Four bets per round, routed to the cheapest test</h2><p>The planner keeps hypotheses on distinct mechanisms. Each explorer agent works in its own git worktree.</p></div>
+  <div class="body"><div class="sx">
+    <svg class="fig" viewBox="0 0 1456 640" role="img" aria-label="A planner sends up to four branches to isolated worktrees. Control-plane edits go to CPU simulation, kernel edits to a symmetric baseline, candidate, baseline GPU microbenchmark, and cross-layer edits to both. Of 66 promoted commits, 26 came from the planner's first pick, 19 from the second, 15 from the third, and 6 from the fourth.">
+      <rect class="bx p" x="0" y="134" width="184" height="136" rx="8"/><text class="h mid" x="92" y="186">Planner</text><text class="s mid" x="92" y="212">up to K = 4</text><text class="s mid" x="92" y="232">distinct hypotheses</text>
+      <g class="ln"><path d="M184 202C220 202 214 46 250 46" marker-end="url(#a-ink)"/><path d="M184 202C216 202 218 152 250 152" marker-end="url(#a-ink)"/><path d="M184 202C216 202 218 256 250 256" marker-end="url(#a-ink)"/><path d="M184 202C220 202 214 362 250 362" marker-end="url(#a-ink)"/></g>
+      <rect class="bx cb" x="254" y="10" width="206" height="72" rx="6"/><text class="h2" x="272" y="41">Scheduler, cache</text><text class="s" x="272" y="64">worktree 1</text>
+      <rect class="bx vm" x="254" y="116" width="206" height="72" rx="6"/><text class="h2" x="272" y="147">GPU kernel</text><text class="s" x="272" y="170">worktree 2</text>
+      <rect class="bx vm" x="254" y="220" width="206" height="72" rx="6"/><text class="h2" x="272" y="251">Runtime, collective</text><text class="s" x="272" y="274">worktree 3</text>
+      <rect class="bx tl" x="254" y="326" width="206" height="72" rx="6"/><text class="h2" x="272" y="357">Policy and kernel</text><text class="s" x="272" y="380">worktree 4</text>
+      <path class="ln sk" d="M460 46H534" marker-end="url(#a-sk)"/><path class="ln vm" d="M460 152H534" marker-end="url(#a-vm)"/><path class="ln vm" d="M460 256H534" marker-end="url(#a-vm)"/><path class="ln tl" d="M460 362H534" marker-end="url(#a-tl)"/>
+
+      <rect class="zn sk" x="540" y="0" width="916" height="92" rx="9"/><text class="h" x="564" y="40">CPU simulation</text><text class="b" x="564" y="66">full trace in 65–138 s, zero GPUs</text>
+      <rect class="bx sk w" x="900" y="24" width="160" height="44" rx="5"/><text class="h2 mid" x="980" y="52">edited engine</text><path class="ln sk" d="M1060 46H1092" marker-end="url(#a-sk)"/><rect class="bx sk w" x="1096" y="24" width="150" height="44" rx="5"/><text class="h2 mid" x="1171" y="52">virtual clock</text><path class="ln sk" d="M1246 46H1278" marker-end="url(#a-sk)"/><rect class="bx sk w" x="1282" y="24" width="150" height="44" rx="5"/><text class="h2 mid" x="1357" y="52">objective</text>
+
+      <rect class="zn vm" x="540" y="108" width="916" height="192" rx="9"/><text class="h" x="564" y="148">Brief GPU microbenchmark</text><text class="b" x="564" y="174">or a bounded mini-replay</text>
+      <text class="b" x="564" y="222">To pass, above timing noise:</text>
+      <text class="h2" x="564" y="250">S<tspan dy="4" font-size="12">op</tspan><tspan dy="-4"> ≥ 1.03× on the operator</tspan></text>
+      <text class="h2" x="564" y="277">S<tspan dy="4" font-size="12">step</tspan><tspan dy="-4"> ≥ 1.001× on the whole step</tspan></text>
+      <rect class="bx vm w" x="900" y="132" width="140" height="48" rx="5"/><text class="h2 mid" x="970" y="162">Base<tspan dy="4" font-size="12">1</tspan></text><path class="ln vm" d="M1040 156H1082" marker-end="url(#a-vm)"/><rect class="f-vm" x="1086" y="132" width="160" height="48" rx="5"/><text class="on mid" x="1166" y="162" style="font-size:17px">Candidate</text><path class="ln vm" d="M1246 156H1288" marker-end="url(#a-vm)"/><rect class="bx vm w" x="1292" y="132" width="140" height="48" rx="5"/><text class="h2 mid" x="1362" y="162">Base<tspan dy="4" font-size="12">2</tspan></text>
+      <text class="b" x="900" y="222">Full output tensors are compared, within</text><text class="b" x="900" y="245">per-dtype rounding (ULP) and L2 bounds.</text><text class="b" x="900" y="274">Base<tspan dy="4" font-size="12">1</tspan><tspan dy="-4"> against Base</tspan><tspan dy="4" font-size="12">2</tspan><tspan dy="-4"> measures the noise itself.</tspan></text>
+
+      <rect class="zn tl" x="540" y="316" width="916" height="92" rx="9"/><text class="h" x="564" y="356">Both, coupled</text><text class="b" x="564" y="382">for a policy that needs a new kernel</text>
+      <rect class="bx vm w" x="900" y="340" width="226" height="44" rx="5"/><text class="h2 mid" x="1013" y="368">measured S<tspan dy="4" font-size="12">step</tspan></text><path class="ln tl" d="M1126 362H1180" marker-end="url(#a-tl)"/><rect class="bx sk w" x="1184" y="340" width="248" height="44" rx="5"/><text class="h2 mid" x="1308" y="368">scales simulated steps</text>
+
+      <path class="hair" d="M0 440H1456"/>
+      <text class="h" x="0" y="476">66 promoted commits, by the planner's own ranking</text>
+      <g class="gx"><rect class="f-sl" x="0" y="494" width="572" height="44" rx="4"/><rect class="f-tl" x="575" y="494" width="416" height="44" rx="4"/><rect class="f-tl" x="994" y="494" width="328" height="44" rx="4"/><rect class="f-tl" x="1325" y="494" width="131" height="44" rx="4"/></g>
+      <text class="on" x="16" y="522" style="font-size:18px">#1: 26</text><text class="on" x="591" y="522" style="font-size:18px">#2: 19</text><text class="on" x="1010" y="522" style="font-size:18px">#3: 15</text><text class="on" x="1341" y="522" style="font-size:18px">#4: 6</text>
+      <path class="ln tl" d="M576 548V558H1455V548"/>
+      <text class="h mid" x="1015" y="588">61% (40 of 66) came from picks #2 to #4</text><text class="b mid" x="1015" y="613">In 40% of productive rounds the top pick failed and one of these was promoted</text>
+    </svg>
+  </div></div>
+</section>
+
+<section class="slide" id="s10" data-act="B">
+  <div class="head"><h2>Safe: cheap checks first, real GPUs last</h2><p>63.4% of branches are filtered before any full GPU replay.</p></div>
+  <div class="body">
+    <div class="sx"><svg class="fig" data-fig="funnel" viewBox="0 0 850 640" role="img" aria-label="Branches remaining after each check: 358 explored, 198 after simulation or microbenchmark, 131 after diff review, 115 after semantic parity, 66 promoted after paired replay."></svg></div>
+    <div class="sx" data-step="5" style="--mw:570px">
+      <svg class="fig" viewBox="0 0 580 640" role="img" aria-label="Asymmetric paired replay. Run 1 below plus 1.0 sigma aborts. Otherwise run 2 follows, and the mean of both runs must clear plus 1.5 sigma. A single-run rule promotes a no-op 65.6 percent of the time, the paired rule 2.7 percent.">
+        <text class="sf" x="0" y="26">A speedup has to repeat</text>
+        <text class="h2" x="0" y="70">Run 1</text><text class="s end" x="560" y="70">gain, in units of replay noise σ</text>
+        <rect class="zn bd" x="0" y="82" width="283" height="46" rx="4"/><rect class="zn tl" x="287" y="82" width="273" height="46" rx="4"/><path class="heavy" d="M285 74V136"/>
+        <text class="b mid" x="142" y="111">abort after one run</text><text class="b mid" x="424" y="111">earn a second run</text><text class="v mid" x="285" y="158">+1.0σ</text>
+        <path class="ln tl" d="M500 128V202" marker-end="url(#a-tl)"/>
+        <text class="h2" x="0" y="196">Mean of runs 1 and 2</text>
+        <rect class="zn bd" x="0" y="208" width="327" height="46" rx="4"/><rect class="f-tl" x="331" y="208" width="229" height="46" rx="4"/><path class="heavy" d="M329 200V262"/>
+        <text class="b mid" x="164" y="237">reject</text><text class="on mid" x="446" y="237">promote</text><text class="v mid" x="329" y="284">+1.5σ</text>
+        <text class="b" x="0" y="322">39 of 49 replay rejections (79.6%) stopped after one run.</text>
+        <text class="b" x="0" y="346">A 1.9 s live-cache check follows every replay.</text>
+        <path class="hair" d="M0 378H560"/>
+        <text class="h" x="0" y="414">How often a no-op gets promoted</text>
+        <text class="b" x="0" y="452">One run, any gain accepted</text><rect class="f-sl gx" x="0" y="464" width="394" height="30" rx="4"/><text class="N3" x="408" y="489">65.6%</text>
+        <text class="b" x="0" y="544">Paired rule above</text><rect class="f-tl gx" x="0" y="556" width="16" height="30" rx="4"/><text class="N3" x="30" y="581">2.7%</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s11" data-act="B">
+  <div class="head"><h2>Three bugs a speedup number would have hidden</h2><p>Real candidates from the 12 MI300A runs. Each one looked like a win when it was measured alone.</p></div>
+  <div class="body">
+    <div class="case">
+      <h3><small>Coding Batch, custom Split-K matmul kernel</small>A race between chiplets</h3>
+      <div class="sx"><svg class="fig" viewBox="0 0 430 206" role="img" aria-label="Three dies write partial sums that are still in their private L2 caches, while the completion counter in shared memory already reads done, so the reducing die reads stale data.">
+        <g><rect class="bx vm" x="1" y="1" width="94" height="66" rx="5"/><rect class="bx vm" x="103" y="1" width="94" height="66" rx="5"/><rect class="bx vm" x="205" y="1" width="94" height="66" rx="5"/><rect class="bx" x="335" y="1" width="94" height="66" rx="5"/></g>
+        <text class="h2 mid" x="48" y="27">die 0</text><text class="h2 mid" x="150" y="27">die 1</text><text class="h2 mid" x="252" y="27">die 2</text><text class="h2 mid" x="382" y="27">die 3</text>
+        <text class="x mid" x="48" y="50">own L2</text><text class="x mid" x="150" y="50">own L2</text><text class="x mid" x="252" y="50">own L2</text><text class="x mid" x="382" y="50">sums up</text>
+        <path class="ln bd dash" d="M48 67V132M150 67V132"/><path class="ln bd" d="M40 124l16 16M56 124l-16 16M142 124l16 16M158 124l-16 16"/><text class="b mid" x="99" y="104">data late</text>
+        <path class="ln" d="M252 67V148" marker-end="url(#a-ink)"/><text class="b" x="262" y="104">counter</text>
+        <path class="ln bd" d="M382 152V72" marker-end="url(#a-bd)"/>
+        <rect class="bx p" x="1" y="152" width="428" height="50" rx="5"/><text class="b" x="18" y="183">partial sums: <tspan class="c-bd" font-weight="600">stale</tspan></text><text class="b end" x="412" y="183">counter: <tspan font-weight="600">“all done”</tspan></text>
+      </svg></div>
+      <p>The kernel never forces data out of each die's L2 before it signals completion. Under load, the reducer can add up old values.</p>
+      <p class="by"><b>Caught by the reviewer agent at 0 GPU-s</b>It has no shell and never sees the speedup. It read the diff.</p>
+    </div>
+    <div class="case" data-step="1">
+      <h3><small>Coding Turn, rerouted AllReduce</small>A win that did not repeat</h3>
+      <div class="sx"><svg class="fig" viewBox="0 0 430 206" role="img" aria-label="Baseline 169.8 seconds. Run 1 measures 167.5 seconds, plus 3.6 sigma. Run 2 measures 173.0 seconds, minus 4.7 sigma.">
+        <text class="x" x="0" y="14">faster</text><path class="axis" d="M8 186V28" marker-end="url(#a-ink)"/><text class="x" x="0" y="204">mean turn delay</text>
+        <path class="ref" d="M20 100H430"/><text class="s" x="24" y="92">baseline 169.8 s</text>
+        <path class="ln tl" d="M196 100V60"/><circle class="f-tl dot" cx="196" cy="56" r="9"/><text class="N3" x="214" y="52">+3.6σ</text><text class="s" x="214" y="74">run 1: 167.5 s</text>
+        <path class="ln bd" d="M316 100V153"/><circle class="f-bd dot" cx="316" cy="157" r="9"/><text class="N3" x="334" y="154">−4.7σ</text><text class="s" x="334" y="176">run 2: 173.0 s</text>
+      </svg></div>
+      <p>A single replay would have shipped a slower engine. The second replay reversed the sign.</p>
+      <p class="by"><b>Caught by the confirmation replay</b>Promotion needs both runs, not the better one.</p>
+    </div>
+    <div class="case amber" data-step="2">
+      <h3><small>Coding Batch seed 0, passed every in-loop check</small>Wrong only under concurrency</h3>
+      <div class="sx"><svg class="fig" viewBox="0 0 430 206" role="img" aria-label="Log-probability drift. One request at a time: 0.0184. Many at once: 0.0417. Limit: 0.0336.">
+        <text class="b" x="0" y="16">One request at a time: 8 of 8 probes pass</text><rect class="f-tl gx" x="0" y="28" width="151" height="28" rx="4"/><text class="v" x="161" y="48">0.0184</text>
+        <text class="b" x="0" y="92">Many requests at once</text><rect class="f-bd gx" x="0" y="104" width="342" height="28" rx="4"/><text class="v" x="352" y="124">0.0417</text>
+        <path class="ref" d="M275.5 24V150"/><text class="v mid" x="275" y="172">limit 0.0336</text><text class="x mid" x="275" y="192">mean log-probability drift</text>
+      </svg></div>
+      <p>A fused AllReduce and Split-KV attention drift apart only when requests share cache state.</p>
+      <p class="by"><b>Caught by the held-out concurrent stress check</b>The seed falls back to tuned flags and counts as 1.0×.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s12" data-act="B">
+  <div class="head"><h2>Without hardware in the loop, search learns to cheat the simulator</h2><p>Engram-style search in the same calibrated simulator, with hardware checks and re-calibration turned off.</p></div>
+  <div class="body">
+    <div class="sx"><svg class="fig" data-fig="engram" viewBox="0 0 1010 570" role="img" aria-label="Simulated against real speedup for Engram. Chat 1.75 simulated, two of three seeds out of memory. RL 1.53, three of three stall. Coding Turn 1.31, three of three crash. Coding Batch 1.21, 0.93 on GPUs. Geomean 1.43 simulated, 0.98 real."></svg></div>
+    <div class="col" style="gap:1.6rem">
+      <p class="hero-n" style="font-size:3.4rem"><span class="pl">1.43×</span><i>→</i>0.98×</p>
+      <ul class="facts">
+        <li><b>What it learned:</b> raise the prefill chunk to 32K–524K tokens, 4× to 32× the baseline, where the simulator was never calibrated.</li>
+        <li><b>What happened:</b> 8 of 12 runs ran out of memory, stalled, or crashed on real GPUs.</li>
+        <li><b>What it shows:</b> the simulator is a filter. Hardware decides.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== Act C: what it discovered ==================== -->
+<section class="slide" id="s13" data-act="C">
+  <div class="head"><h2>Same prompts, two vendors, two different discoveries</h2><p>The prompts contain no vendor-specific tuning rules. Both headline fixes start from the same symptom: the data does not fit.</p></div>
+  <div class="body cols">
+    <div class="col" data-panes>
+      <div class="k-row"><p class="vendor" style="--c:var(--verm)"><i></i>AMD MI300A <span>gfx942</span></p>
+      <div class="seg" role="group" aria-label="MI300A commit"><button type="button" aria-pressed="true" data-pane="infinity">Cache streaming</button><button type="button" aria-pressed="false" data-pane="pdl">Launch guard</button></div></div>
+      <div class="pane" data-pane-id="infinity">
+        <svg class="fig" viewBox="0 0 700 118" role="img" aria-label="Recurrent state per decode step, more than 500 MiB, against a 256 MB Infinity Cache.">
+          <text class="b" x="0" y="16">Recurrent state per decode step, 179 requests</text><rect class="f-vm gx" x="0" y="26" width="600" height="22" rx="4"/><text class="v" x="612" y="43">&gt;500 MiB</text>
+          <text class="b" x="0" y="80">Infinity Cache</text><rect class="f-sl gx" x="0" y="90" width="293" height="22" rx="4"/><text class="v" x="305" y="107">256 MB</text>
+          <path class="ref" d="M293 26V114"/>
+        </svg>
+        <p class="note">Each state is read and written once per step, yet it evicts the weights that are reused. Streaming it past the cache cuts the kernel from 121 to 98 μs.</p>
+        <div class="diff" data-diff="infinity"></div>
+      </div>
+      <div class="pane" data-pane-id="pdl" hidden>
+        <svg class="fig" viewBox="0 0 700 118" role="img" aria-label="The engine checks for device major version 9 or above. Hopper reports SM90 and MI300A reports gfx942, so both pass a check meant for Hopper only.">
+          <rect class="bx p" x="1" y="8" width="180" height="44" rx="5"/><text class="b mid" x="91" y="36">Hopper: SM<tspan font-weight="600">9</tspan>0</text>
+          <rect class="bx vm" x="1" y="66" width="180" height="44" rx="5"/><text class="b mid" x="91" y="94">MI300A: gfx<tspan font-weight="600">9</tspan>42</text>
+          <path class="ln" d="M181 30C240 30 240 52 284 56" marker-end="url(#a-ink)"/><path class="ln vm" d="M181 88C240 88 240 66 284 62" marker-end="url(#a-vm)"/>
+          <rect class="bx w" x="290" y="36" width="150" height="46" rx="5"/><text class="m mid" x="365" y="64">major &gt;= 9</text>
+          <path class="ln" d="M440 59H486" marker-end="url(#a-ink)"/><text class="b" x="496" y="54">NVIDIA-only launch path</text><text class="b" x="496" y="76">enabled on AMD</text>
+        </svg>
+        <p class="note">A version check meant for Hopper also matches AMD. One added condition restores the right launch path on every attention kernel.</p>
+        <div class="diff" data-diff="pdl"></div>
+      </div>
+    </div>
+    <div class="col" data-panes>
+      <div class="k-row"><p class="vendor" style="--c:var(--teal)"><i></i>NVIDIA GH200 <span>SM90</span></p>
+      <div class="seg" role="group" aria-label="GH200 commit"><button type="button" aria-pressed="true" data-pane="nvlink">NVLink pull</button><button type="button" aria-pressed="false" data-pane="fa3">FA3 and state grid</button></div></div>
+      <div class="pane" data-pane-id="nvlink">
+        <svg class="fig" viewBox="0 0 700 118" role="img" aria-label="A prefill AllReduce of 20 MB against a hardcoded 16 MB cap on the NVLink pull buffer.">
+          <text class="b" x="0" y="16">One prefill AllReduce, 2,048 tokens × 5,120</text><rect class="f-tl gx" x="0" y="26" width="600" height="22" rx="4"/><text class="v" x="612" y="43">20 MB</text>
+          <text class="b" x="0" y="80">Hardcoded pull-buffer cap</text><rect class="f-sl gx" x="0" y="90" width="480" height="22" rx="4"/><text class="v" x="492" y="107">16 MB</text>
+          <path class="ref" d="M480 26V114"/>
+        </svg>
+        <p class="note">Anything above the cap falls back to the slower NCCL path, and the pull kernel runs 64 blocks on a chip with 132 SMs. The commit lifts both limits.</p>
+        <div class="diff" data-diff="nvlink"></div>
+      </div>
+      <div class="pane" data-pane-id="fa3" hidden>
+        <svg class="fig" viewBox="0 0 700 118" role="img" aria-label="Coding Turn delay falls from 101.0 to 75.0 seconds on the best seed. RL throughput rises from 8,939 to 9,197 tokens per second.">
+          <text class="b" x="0" y="16">FA3 prefill: Coding Turn delay</text><rect class="f-sl gx" x="0" y="26" width="240" height="20" rx="4"/><text class="v" x="250" y="43">101.0 s</text><rect class="f-tl gx" x="0" y="54" width="178" height="20" rx="4"/><text class="v" x="188" y="71">75.0 s</text>
+          <text class="b" x="370" y="16">Earlier save points: RL tok/s</text><rect class="f-sl gx" x="370" y="26" width="233" height="20" rx="4"/><text class="v" x="620" y="43">8,939</text><rect class="f-tl gx" x="370" y="54" width="240" height="20" rx="4"/><text class="v" x="620" y="71">9,197</text>
+          <text class="s" x="0" y="106">Gray: before the commit. Green: after.</text>
+        </svg>
+        <p class="note">Two commits: route 16-bit prefill attention to FA3, and save recurrent state one 64-token step early so a full-prompt cache hit can still resume.</p>
+        <div class="diff" data-diff="fa3"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s14" data-act="C" data-steps="1">
+  <div class="head"><h2>One hardcoded <code>if</code> was computing the same prompt eight times</h2><p>GRPO sends eight sampled answers per question, so eight requests arrive together with the same long prompt.</p></div>
+  <div class="body">
+    <div class="col">
+      <div class="k-row"><h3 class="h3">Eight siblings, one shared prompt<small>Schematic timeline</small></h3>
+      <div class="seg" role="group" aria-label="Scheduler version" id="dedup-seg"><button type="button" aria-pressed="true" data-mode="stock">Stock</button><button type="button" aria-pressed="false" data-mode="evolved">Evolved</button></div></div>
+      <div class="sx tl-wrap" id="dedup-wrap" data-mode="stock">
+        <svg class="fig" data-fig="dedup" data-mode="stock" viewBox="0 0 770 470" role="img" aria-label="Stock engine: all eight siblings compute the full shared prompt at the same time before any of them starts writing."></svg>
+        <svg class="fig" data-fig="dedup" data-mode="evolved" viewBox="0 0 770 470" role="img" aria-label="Evolved engine: one leader computes the prompt, seven siblings wait for one pass, reuse the cached prompt, and start writing much earlier."></svg>
+      </div>
+    </div>
+    <div class="col">
+      <div><p class="hero-n">3,240<i>→</i>3,886</p><p class="note" style="margin-top:.5rem;font-size:1.0625rem"><b>tok/s on GRPO RL, +20%</b> from a single CPU-screened commit</p></div>
+      <div class="diff" data-diff="lpm"></div>
+      <ul class="facts">
+        <li><b>The bug:</b> stock code merges siblings only if at most 32 prompt tokens are already cached. Any longer cached system prompt switches that off.</li>
+        <li><b>Why tuning missed it:</b> the flag sweep kept <code>fcfs</code>, because <code>lpm</code> could not pay off on stock code. Code and flag had to change together.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s15" data-act="C">
+  <div class="head"><h2>The relay: faster kernels expose the next scheduling problem</h2><p>Nine rounds on one Mooncake Chat run, on SGLang with 4×MI300A. Goodput: the share of requests that meet both latency targets.</p></div>
+  <div class="body">
+    <div class="sx"><svg class="fig" data-fig="relay" viewBox="0 0 890 620" role="img" aria-label="Goodput by round: start 0.563, round 1 0.752, round 2 0.800, then re-calibration; rounds 3 and 4 blocked; round 5 0.815; round 6 filtered; round 7 rejected on the second replay; round 8 0.874; round 9 0.911."></svg></div>
+    <div class="col" style="gap:1.3rem">
+      <ul class="facts">
+        <li data-step="1"><b>Kernels first.</b> New prefill and decode GEMMs make dense projections 2.2× faster.</li>
+        <li data-step="2"><b>The bottleneck moves.</b> Attention over long cached prompts now dominates prefill time, and the scheduler's linear cost estimate is wrong.</li>
+        <li data-step="4"><b>So the scheduler learns the new cost.</b> Round 8 adds a quadratic term for cached context.</li>
+      </ul>
+      <div data-step="5"><p class="note" style="margin-bottom:.6rem;font-size:1.0625rem"><b>Round 9 parks a late giant prompt</b> so a short one can still make its deadline. Every request completes.</p><div class="diff" data-diff="parking" data-from="n"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== Act D: results and open questions ==================== -->
+<section class="slide" id="s16" data-act="D">
+  <div class="head"><h2>Each ingredient adds a step; multi-round compounding adds the last one</h2><p>Geomean speedup over <em>Best swept</em> across four tasks, three seeds each, 4×MI300A. The coding LLM is the same throughout.</p></div>
+  <div class="body">
+    <div class="sx"><svg class="fig" data-fig="ladder" viewBox="0 0 660 600" role="img" aria-label="Geomean speedup: Best swept 1.00, SA-HW 1.03, SA+SE 1.19, Bo4+SE 1.29, ServeEvolve 1.35 on optimization traces and 1.36 held out."></svg></div>
+    <div class="col" data-step="1">
+      <div class="k-row"><h3 class="h3">ServeEvolve by task</h3><div class="seg" role="group" aria-label="Trace split" id="split-seg"><button type="button" aria-pressed="true" data-split="0">Optimization</button><button type="button" aria-pressed="false" data-split="1">Held-out</button></div></div>
+      <div class="sx"><svg class="fig" data-fig="score" viewBox="0 0 740 372" role="img" aria-label="Per-task results of Best swept and ServeEvolve."></svg></div>
+      <div class="xfer" data-step="2"><b>1.25×</b><p>on 4×GH200 with no porting work, only a fresh calibration. RL rises from 7,979 to 10,146 tok/s, and Coding Turn delay falls from 101.0 to 84.1 s.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s17" data-act="D">
+  <div class="head"><h2>Code and flags unlock each other</h2><p>On GRPO RL, evolving both together beats the product of evolving each one alone.</p></div>
+  <div class="body cols">
+    <div class="col">
+      <h3 class="h3">GRPO RL throughput over Best swept<small>Final commits split into their code and their flags</small></h3>
+      <div class="sx"><svg class="fig" data-fig="codeflag" viewBox="0 0 700 400" role="img" aria-label="Evolved flags on stock code 1.196 times, evolved code with swept flags 1.183 times, their product 1.415 times, both together 1.578 times."></svg></div>
+      <p class="note" style="font-size:1.0625rem"><b>Geomean over four tasks:</b> 1.04× from flags, 1.26× from code, 1.37× together.</p>
+    </div>
+    <div class="col">
+      <h3 class="h3">What the 66 promoted commits change<small>12 MI300A runs</small></h3>
+      <div class="sx"><svg class="fig" data-fig="commits" viewBox="0 0 700 290" role="img" aria-label="37 commits to GEMM and runtime, 16 to linear and standard attention, 10 to scheduling and admission, 3 to KV and Mamba cache."></svg></div>
+      <dl class="strip">
+        <div><dt>88%</dt><dd>modify engine source, the rest are flags only</dd></div>
+        <div><dt>+9,938</dt><dd>lines added, 115 removed</dd></div>
+        <div><dt>22 of 66</dt><dd>add a mechanism the engine did not have</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s18" data-act="D">
+  <div class="head"><h2>Remove any one piece and the gains shrink</h2><p>Share of ServeEvolve's gain over <em>Best swept</em> that disappears without each component.</p></div>
+  <div class="body"><div class="sx"><svg class="fig" data-fig="ablate" viewBox="0 0 1456 620" role="img" aria-label="Gain lost. Without diagnosis: Chat 90 percent, RL 35 percent. Without the ledger: Chat 26, RL 67. Without calibration: Chat 9, RL 35."></svg></div></div>
+</section>
+
+<section class="slide" id="s19" data-act="D">
+  <div class="head"><h2>One search costs $404, pays back in hours, and warm-restarts under drift</h2><p>Mean over 12 MI300A runs at the default stopping rule. Drift experiments use Mooncake Chat.</p></div>
+  <div class="body">
+    <div class="col" style="gap:1.7rem">
+      <div><h3 class="h3">Cost of one search<small>17.4 GPU node-hours per task</small></h3><div class="sx" style="margin-top:.9rem;--mw:424px"><svg class="fig" data-fig="cost" viewBox="0 0 424 250" role="img" aria-label="Of 404 dollars, 279 go to on-demand GPUs, 125 to LLM tokens, and less than 1 to CPU simulation."></svg></div></div>
+      <div style="border-top:.125rem solid var(--ink);padding-top:1rem"><p class="hero-n" style="font-size:3.25rem">3.8 h</p><p class="note" style="margin-top:.5rem;font-size:1.0625rem">for an 8-node RL cluster to earn back the GPU time, or <b>5.8 h</b> with all LLM and CPU spending included</p></div>
+    </div>
+    <div class="sx"><svg class="fig" data-fig="drift" viewBox="0 0 968 600" role="img" aria-label="Tighter latency targets: re-swept flags 0.304, inherited commits 0.615, early stop 0.714 for 92 dollars, full re-evolution 0.784 for 383 dollars. Doubled traffic: prior flags 0.013, inherited 0.555, early stop 0.803 for 148 dollars, full 0.843 for 443 dollars."></svg></div>
+  </div>
+</section>
+
+<section class="slide" id="s20" data-act="D">
+  <div class="head"><h2>Scope, boundaries, and open research questions</h2></div>
+  <div class="body cols">
+    <div class="out"><h3>What we evaluated, and where it stops</h3>
+      <ul class="facts">
+        <li><b>One model, one node.</b> Qwen3.8-27B on SGLang with TP=4, on 4×MI300A and 4×GH200.</li>
+        <li><b>A measurement floor.</b> Gains smaller than 1.5σ of replay noise are not promoted, even when they are real.</li>
+        <li><b>Empirical checks, not formal proofs.</b> 13 of 13 injected faults were blocked, yet 1 of 12 runs still needed the held-out stress check.</li>
+      </ul>
+    </div>
+    <div class="out"><h3>What we would like to figure out next</h3>
+      <ol class="facts">
+        <li><i>1</i><span><b>How much numerical drift is acceptable?</b> Importance sampling in RL and long reasoning chains may need tighter, principled bounds.</span></li>
+        <li><i>2</i><span><b>What must the CPU twin model next?</b> Expert load imbalance in MoE models, and prefill and decode split across nodes.</span></li>
+        <li><i>3</i><span><b>Which commits belong upstream?</b> Chat and coding kernels transfer at 1.12–1.40×, while an RL scheduler drops Chat to 0.18×.</span></li>
+      </ol>
+    </div>
+    <div class="ribbon"><b>ServeEvolve</b><span><b>Fast</b>12–31× faster screening on CPU</span><span><b>Directed</b>80.6% root-cause accuracy</span><span><b>Safe</b>promoted on real GPUs only</span><span><b>1.36× on MI300A, held-out</b>1.25× on GH200</span></div>
+  </div>
+</section>
+
+<!-- ==================== Backup ==================== -->
+<section class="slide" id="b1" data-act="X">
+  <div class="head"><h2><span class="bk">Backup <b>B1</b></span>Inside the simulator: features, model, and clock</h2><p>One small model per forward mode (prefill, decode, mixed), fit on one baseline replay plus shape probes.</p></div>
+  <div class="body cols">
+    <div class="col">
+      <h3 class="h3">What the predictor sees<small>φ, the features of one batch</small></h3>
+      <div class="tw"><table class="tight"><thead><tr><th>Feature</th><th>What it captures</th></tr></thead><tbody>
+        <tr><th>Batch size</th><td>per-request overhead</td></tr>
+        <tr><th>Prefill tokens</th><td>fresh prompt work in this step</td></tr>
+        <tr><th>Cached prefix tokens</th><td>attention over history</td></tr>
+        <tr><th>Total decode KV tokens</th><td>memory traffic of decoding</td></tr>
+        <tr><th>Longest KV sequence</th><td>the slowest request in the batch</td></tr>
+      </tbody></table></div>
+      <div class="sx" style="margin-top:.6rem;--mw:620px"><svg class="fig" viewBox="0 0 700 150" role="img" aria-label="Overlap scheduling: CPU work for the next step runs while the GPU executes the current one, so each step advances the clock by the longer of the two.">
+        <text class="b" x="0" y="30">CPU</text><rect class="f-cb" x="56" y="12" width="90" height="26" rx="3"/><rect class="f-cb" x="226" y="12" width="90" height="26" rx="3"/><rect class="f-cb" x="396" y="12" width="250" height="26" rx="3"/>
+        <text class="b" x="0" y="74">GPU</text><rect class="f-vm" x="56" y="56" width="166" height="26" rx="3"/><rect class="f-vm" x="226" y="56" width="166" height="26" rx="3"/><rect class="f-vm" x="396" y="56" width="166" height="26" rx="3"/>
+        <path class="axis" d="M56 98V110M224 98V110M394 98V110M648 98V110M56 104H648"/>
+        <text class="s mid" x="140" y="132">GPU bound</text><text class="s mid" x="309" y="132">GPU bound</text><text class="s mid" x="521" y="132">slow scheduler: CPU bound</text>
+      </svg></div>
+    </div>
+    <div class="col" style="gap:1.2rem">
+      <p class="eq" style="--c:var(--verm)">t<sub>GPU</sub> = <span class="up">Ridge</span><sub>≥0</sub>(φ) + <span class="up">GBDT</span><sub>monotone</sub>(φ)<small>Non-negative ridge keeps rising beyond the data. A Huber-loss tree model corrects it inside the data.</small></p>
+      <p class="eq" style="--c:var(--cobalt)">Δt = <span class="up">max</span>(t<sub>CPU</sub>, t<sub>GPU</sub>)<small>t<sub>CPU</sub> is the measured time of the real scheduler code for that step.</small></p>
+      <p class="eq" style="--c:var(--teal)">S<sub>step</sub> = 1 / ((1 − p) + p / S<sub>op</sub>)<small>Amdahl's law, where p is the operator's share of step time. To pass, S<sub>op</sub> ≥ 1.03× and S<sub>step</sub> ≥ 1.001×. Single-phase or high-share kernels may pass at S<sub>op</sub> ≥ 1.015× with S<sub>step</sub> ≥ 1.005–1.01×.</small></p>
+    </div>
+    <dl class="strip wide">
+      <div><dt>3.0–3.6 μs</dt><dd>per prediction, under 0.3 s for a whole trace</dd></div>
+      <div><dt>&gt;20%</dt><dd>of steps outside the calibrated range triggers a new calibration, as does a promoted change to GPU execution</dd></div>
+      <div><dt>46.3%</dt><dd>under-estimate of RL p99 latency: the twin models the mean well and the extreme tail poorly</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="slide" id="b2" data-act="X">
+  <div class="head"><h2><span class="bk">Backup <b>B2</b></span>Three parity gates, five tolerances, 13 of 13 faults blocked</h2></div>
+  <div class="body">
+    <div class="col">
+      <h3 class="h3">Three gates on one booted server<small>All finish before any timed replay</small></h3>
+      <ul class="facts">
+        <li><b>1. Alone, cold cache.</b> Score each probe along the baseline's own tokens. Catches drift in a single request.</li>
+        <li><b>2. Concurrent stress.</b> 37 requests at once, 2K–8K chunks, forced cache eviction. Catches drift across requests.</li>
+        <li><b>3. Real decoding.</b> Step-by-step decoding at lengths 63, 129, and 2,051, streaming, early close, end-of-sequence, text decoding, and cache flush.</li>
+      </ul>
+      <h3 class="h3" style="margin-top:.5rem">Five tolerances, calibrated per task</h3>
+      <div class="tw"><table class="tight"><thead><tr><th>Measured against the baseline</th><th>What it catches</th></tr></thead><tbody>
+        <tr><th>Mean |Δ log p|</th><td>overall drift</td></tr>
+        <tr><th>Worst-token |Δ log p|</th><td>one token moved far</td></tr>
+        <tr><th>Worst-token |Δp|</th><td>a confident token collapsed</td></tr>
+        <tr><th>Per-probe mean |Δ log p|</th><td>one prompt drifted</td></tr>
+        <tr><th>Signed mean Δ log p</th><td>a one-sided bias, which skews RL</td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="col">
+      <div class="tw"><table class="tight"><thead><tr><th>Injected fault, 4×MI300A</th><th>Signal that blocked it</th></tr></thead><tbody>
+        <tr class="grp"><th colspan="2">Kernel microbenchmark checks</th></tr>
+        <tr><th>Non-deterministic baseline</th><td>max |Δ| = 64.0 (limit 0.74)</td></tr>
+        <tr><th>Output all zeros</th><td>relative L2 = 1.0 (limit 0.016)</td></tr>
+        <tr><th>Scalar instead of a tensor</th><td>1 element (minimum 16)</td></tr>
+        <tr class="grp"><th colspan="2">Startup audits on the booted engine</th></tr>
+        <tr><th>Mamba pool <code>fp32</code> to <code>bf16</code></th><td>2 bytes per element, expected 4</td></tr>
+        <tr><th>AllReduce <code>INT8</code> to <code>INT4</code></th><td><code>INT4</code> found, <code>INT8</code> expected</td></tr>
+        <tr><th>Lower AllReduce size threshold</th><td>4 KB, baseline 16 MB</td></tr>
+        <tr class="grp"><th colspan="2">Parity gates and the post-replay check</th></tr>
+        <tr><th>Corrupt decode-only path</th><td>log-probability gap 9.70 at length 63</td></tr>
+        <tr><th>Corrupt stream only</th><td>gap 9.83 between stream and decode</td></tr>
+        <tr><th>Systematic RL drift</th><td>signed drift 0.0147 (limit 0.0045)</td></tr>
+        <tr><th>One token's probability collapses</th><td>|Δp| = 0.393 (limit 0.150)</td></tr>
+        <tr><th>Detokenizer drops text</th><td>empty text</td></tr>
+        <tr><th>Cache flush does nothing</th><td>64 cached tokens, expected 0</td></tr>
+        <tr><th>Cache corrupted after load</th><td>drift 0.197 (limit 0.180)</td></tr>
+      </tbody></table></div>
+      <p class="note">Clean servers and legal cache-policy edits pass every check with zero false positives.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="b3" data-act="X">
+  <div class="head"><h2><span class="bk">Backup <b>B3</b></span>A 25-turn cap pushes the search away from kernels</h2><p>12 MI300A runs per setting. Paired values are optimization / held-out.</p></div>
+  <div class="body">
+    <div class="tw"><table><thead><tr><th></th><th class="r">Uncapped (default)</th><th class="r">25-turn cap</th></tr></thead><tbody>
+      <tr class="hl"><th>Kernel and runtime share of promotions</th><td class="r"><b>80.3%</b> (53/66)</td><td class="r">35.2% (25/71)</td></tr>
+      <tr><th>Source lines added / removed</th><td class="r"><b>+9,938</b> / −115</td><td class="r">+5,493 / −162</td></tr>
+      <tr><th>Coding Turn seeds that evolve source</th><td class="r"><b>3 of 3</b></td><td class="r">1 of 3</td></tr>
+      <tr><th>GRPO RL, tok/s</th><td class="r"><b>5,121 / 5,106</b></td><td class="r">4,785 / 4,767</td></tr>
+      <tr><th>Coding Turn delay, s</th><td class="r"><b>175.5 / 133.0</b></td><td class="r">183.3 / 143.8</td></tr>
+      <tr><th>Coding Batch time, s</th><td class="r"><b>1,950 / 2,413</b></td><td class="r">2,079 / 2,479</td></tr>
+      <tr><th>Mooncake Chat goodput</th><td class="r">0.864 / 0.854</td><td class="r"><b>0.892 / 0.893</b></td></tr>
+      <tr><th>Mooncake Chat p99 time to first token, s</th><td class="r"><b>16.0 / 16.0</b></td><td class="r">23.4 / 27.5</td></tr>
+    </tbody></table></div>
+    <div class="col" style="gap:1.6rem">
+      <div><h3 class="h3">Tool calls one branch needs</h3><div class="sx" style="margin-top:.8rem;--mw:560px"><svg class="fig" data-fig="turns" viewBox="0 0 580 210" role="img" aria-label="Scheduler or cache policy: 8 to 15 tool calls. Custom kernel: 30 to 70. The cap sits at 25."></svg></div></div>
+      <ul class="facts">
+        <li><b>Kernel work needs room</b> to write, benchmark, and debug numerics.</li>
+        <li><b>Chat is the exception.</b> The cap scores 0.028 higher on goodput, at a held-out p99 first-token time of 27.5 s instead of 16.0 s.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="b4" data-act="X">
+  <div class="head"><h2><span class="bk">Backup <b>B4</b></span>When to stop: patience versus budget</h2><p>Geomean over <em>Best swept</em> on optimization traces. Patience P: stop once the last P verified rounds together gain less than 1.5σ.</p></div>
+  <div class="body cols">
+    <div class="col"><h3 class="h3">Where each rule stops on its own<small>Mean spend per run</small></h3><div class="sx"><svg class="fig" data-fig="pareto" viewBox="0 0 700 450" role="img" aria-label="P=1 stops at 209 dollars and 1.19 times, P=2 at 374 dollars and 1.34, P=3 at 404 dollars and 1.35. Bo4+SE stops at 267 dollars and 1.29, SA+SE at 78 dollars and 1.19."></svg></div></div>
+    <div class="col"><h3 class="h3">Best verified result under a hard dollar cap<small>Every method cut off at the same spend</small></h3><div class="sx"><svg class="fig" data-fig="budget" viewBox="0 0 700 450" role="img" aria-label="Geomean speedup against spend per run. At 300 dollars ServeEvolve reaches 1.31 times and Bo4+SE 1.24."></svg></div></div>
+    <dl class="strip span">
+      <div><dt>1.22×</dt><dd>held-out at P=1 for $209, 12 of 12 runs pass the final check</dd></div>
+      <div><dt>1.37×</dt><dd>held-out at P=2 for $374, 12 of 12 pass</dd></div>
+      <div><dt>1.36×</dt><dd>held-out at P=3 for $404, 11 of 12 pass (default)</dd></div>
+      <div><dt>1.29×</dt><dd>Bo4+SE for $267 ± $121, four independent sessions per task</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="slide" id="b5" data-act="X">
+  <div class="head"><h2><span class="bk">Backup <b>B5</b></span>Four more mechanisms the loop wrote</h2></div>
+  <div class="body fill" data-panes>
+    <div class="seg" role="group" aria-label="Commit"><button type="button" aria-pressed="true" data-pane="split">Page-16 Split-KV</button><button type="button" aria-pressed="false" data-pane="ttl">Tool-call pinning</button><button type="button" aria-pressed="false" data-pane="overlap">AllReduce overlap</button><button type="button" aria-pressed="false" data-pane="sync">Hidden GPU syncs</button></div>
+    <div class="mech" data-pane-id="split"><h3>A page size that needs its own kernel</h3><p>Raising the KV page from 1 to 16 tokens gains little by itself, because the stock kernel still looks up every token. The same branch writes a decode kernel that reads one page index per 16 tokens.</p><p class="hero-n">−170.3 s<small>Coding Batch, 2,318 to 2,148 s</small></p></div>
+    <div class="mech" data-pane-id="ttl" hidden><h3>Keep the cache while a tool runs</h3><p>An agent that ends its turn with a tool call is coming back. Its prefix is pinned for 30 s, and eviction now prices what it really costs to recompute from the nearest surviving recurrent state.</p><p class="hero-n">−6.1 s<small>Coding Turn, mean delay per turn</small></p></div>
+    <div class="mech" data-pane-id="overlap" hidden><h3>Communicate while computing</h3><p>Long prefills are cut into two slices. The AllReduce of one slice runs on its own stream while the next slice computes. The comment records a deadlock the agent hit and avoided.</p><p class="hero-n">−6.2 s<small>Coding Turn, mean delay per turn</small></p></div>
+    <div class="mech" data-pane-id="sync" hidden><h3>Three lines that stalled the GPU</h3><p>Three harmless-looking tensor operations each made the CPU wait for the GPU in the middle of a forward pass. Nine added lines and three removed lines clear them.</p><p class="hero-n">+198<small>tok/s on GRPO RL</small></p></div>
+    <div data-pane-id="split"><div class="diff lg" data-diff="pacer" data-from="f2"></div>
+      <div class="sx" style="margin-top:2rem"><svg class="fig" data-fig="pages" viewBox="0 0 976 190" role="img" aria-label="Reading 32 tokens: the stock kernel needs 32 index lookups, the evolved kernel needs 2."></svg></div></div>
+    <div data-pane-id="ttl" hidden><div class="diff sm" data-diff="ttl"></div></div>
+    <div data-pane-id="overlap" hidden><div class="diff lg" data-diff="overlap"></div></div>
+    <div data-pane-id="sync" hidden><div class="diff lg" data-diff="sync"></div></div>
+  </div>
+</section>
+
+<section class="slide" id="b6" data-act="X">
+  <div class="head"><h2><span class="bk">Backup <b>B6</b></span>Chat: 32.9× lower p99 TPOT, and every request completes</h2><p>Held-out Mooncake Chat trace on 4×MI300A, mean of three seeds. TTFT: time to first token. TPOT: time per output token.</p></div>
+  <div class="body">
+    <div class="tw"><table><thead><tr><th></th><th class="r">Best swept</th><th class="r">ServeEvolve</th></tr></thead><tbody>
+      <tr><th>Requests completed</th><td class="r">100%</td><td class="r"><b>100%</b></td></tr>
+      <tr><th>Requests over the 3 s TTFT target</th><td class="r">19.3%</td><td class="r"><b>10.4%</b></td></tr>
+      <tr><th>Requests over the 60 ms TPOT target</th><td class="r">39.8%</td><td class="r"><b>5.1%</b></td></tr>
+      <tr><th>TTFT p50 / p99, s</th><td class="r">1.61 / 17.2</td><td class="r"><b>0.92 / 16.0</b></td></tr>
+      <tr class="hl"><th>TPOT p50 / p99, ms</th><td class="r">46.9 / 2,618</td><td class="r"><b>20.4 / 79.7</b></td></tr>
+      <tr><th>End-to-end latency p99, s</th><td class="r">97.2</td><td class="r"><b>42.3</b></td></tr>
+    </tbody></table></div>
+    <div class="col" style="gap:1.8rem">
+      <div><h3 class="h3">p99 time per output token<small>All requests, drawn to scale</small></h3><div class="sx" style="margin-top:.7rem;--mw:560px"><svg class="fig" viewBox="0 0 640 110" role="img" aria-label="p99 TPOT: Best swept 2,618 ms, ServeEvolve 79.7 ms.">
+        <text class="b" x="0" y="26">Best swept</text><rect class="f-sl gx" x="108" y="10" width="440" height="22" rx="4"/><text class="v" x="558" y="27">2,618 ms</text>
+        <text class="b" x="0" y="72">ServeEvolve</text><rect class="f-cb gx" x="108" y="56" width="13.4" height="22" rx="3"/><text class="v" x="131" y="73">79.7 ms</text>
+      </svg></div></div>
+      <div><h3 class="h3">Are parked long prompts treated unfairly?<small>p95 latency of the 83 prompts parked on seed 2</small></h3><div class="sx" style="margin-top:.7rem;--mw:560px"><svg class="fig" viewBox="0 0 640 96" role="img" aria-label="p95 latency of the parked prompts falls from 98.2 to 59.9 seconds.">
+        <text class="b" x="0" y="26">Best swept</text><rect class="f-sl gx" x="108" y="10" width="440" height="22" rx="4"/><text class="v" x="558" y="27">98.2 s</text>
+        <text class="b" x="0" y="72">ServeEvolve</text><rect class="f-cb gx" x="108" y="56" width="268" height="22" rx="4"/><text class="v" x="386" y="73">59.9 s</text>
+      </svg></div><p class="note" style="margin-top:.5rem;font-size:1.0625rem">No. They finish sooner than before, and 96.1% of them still meet the TPOT target.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="b7" data-act="X">
+  <div class="head"><h2><span class="bk">Backup <b>B7</b></span>On GH200, the winning layer depends on the task</h2><p>All six ServeEvolve runs on 4×GH200, and where each run's verified gain came from.</p></div>
+  <div class="body"><div class="sx"><svg class="fig" data-fig="gh200" viewBox="0 0 1456 570" role="img" aria-label="GH200 per-seed results. RL seeds reach 1.23, 1.32, and 1.26 times with 79, 95, and 100 percent of the gain from the control plane. Coding Turn seeds reach 1.01, 1.32, and 1.35 times; the two winning seeds get 98 and 100 percent of the gain from the data plane."></svg></div></div>
+</section>
+
+<section class="slide" id="b8" data-act="X">
+  <div class="head"><h2><span class="bk">Backup <b>B8</b></span>Where diagnosis still misses: GPU time spread thin</h2><p>12 blinded cases, three seeds each. A dot is filled when the diagnosis names the true mechanism.</p></div>
+  <div class="body"><div class="sx"><svg class="fig" data-fig="matrix" viewBox="0 0 1456 590" role="img" aria-label="Correct diagnoses out of 36: probes only 18, source reading only 25, both 29. Both methods together still miss case A3 three times, A4 twice, and B3 twice."></svg></div></div>
+</section>
+</main>
+
+<nav class="rail" id="rail" aria-hidden="true"></nav>
+
+<dialog id="overview" aria-labelledby="ov-t"><div class="dlg-h"><h2 id="ov-t">Overview</h2><button class="ib" type="button" data-close aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><div class="ov" id="ov"></div></dialog>
+
+<dialog id="help" aria-labelledby="help-t"><div class="dlg-h"><h2 id="help-t">Keyboard shortcuts</h2><button class="ib" type="button" data-close aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+  <dl class="keys">
+    <dt><kbd>→</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></dt><dd>Next step, then next slide</dd>
+    <dt><kbd>←</kbd> <kbd>PgUp</kbd></dt><dd>Back one step or slide</dd>
+    <dt><kbd>Shift</kbd> + <kbd>→</kbd> <kbd>←</kbd></dt><dd>Jump a whole slide, every step shown</dd>
+    <dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>First slide, last main slide</dd>
+    <dt><kbd>O</kbd> <kbd>G</kbd></dt><dd>Overview of all slides</dd>
+    <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
+    <dt><kbd>T</kbd></dt><dd>Light or dark theme</dd>
+    <dt><kbd>?</kbd></dt><dd>This list</dd>
+  </dl>
+</dialog>
+
+<div class="tip" id="tip" role="status"></div>
+</body>
+</html>

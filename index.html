@@ -17,7 +17,7 @@
 <!-- Loaded without blocking first paint: where the font host is slow or unreachable, the page still renders at once in the fallback fonts. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/css/site.css?v=3">
+<link rel="stylesheet" href="assets/css/site.css?v=4">
 <script defer src="assets/js/data.js?v=3"></script>
 <script defer src="assets/js/main.js?v=3"></script>
 </head>
@@ -45,7 +45,8 @@
     <a class="tn-sec" href="#verification">Verification</a>
     <a class="tn-sec" href="#economics">Economics</a>
     <a class="tn-sec" href="#bibtex">BibTeX</a>
-    <a class="tn-paper" href="ServeEvolve.pdf"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h5.5L15 6v11.5H6zM11.5 2.5V6H15M8.5 10h4M8.5 13h4"/></svg>Paper (PDF)</a>
+    <a class="tn-paper" href="ServeEvolve.pdf"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h5.5L15 6v11.5H6zM11.5 2.5V6H15M8.5 10h4M8.5 13h4"/></svg><span>Paper<span class="tn-x"> (PDF)</span></span></a>
+    <a class="tn-paper" href="slides/"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h15M3.8 3.5v9h12.4v-9M10 12.5v2.2M6.8 17.2l3.2-2.5 3.2 2.5"/></svg>Slides</a>
     <button class="theme-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode" aria-pressed="false"><svg class="ti-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="ti-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
   </nav>
 </div>
@@ -86,6 +87,7 @@
 
   <p class="links wide">
     <a class="primary" href="ServeEvolve.pdf"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h5.5L15 6v11.5H6zM11.5 2.5V6H15M8.5 10h4M8.5 13h4"/></svg>Read Paper (PDF)</a>
+    <a href="slides/"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h15M3.8 3.5v9h12.4v-9M10 12.5v2.2M6.8 17.2l3.2-2.5 3.2 2.5"/></svg>Slides</a>
     <a href="#results"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16V9M10 16V4M16 16v-5"/></svg>Explore Results</a>
     <a href="#code"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4M11.2 4.5l-2.4 11"/></svg>Inspect Evolved Code</a>
     <a href="#verification"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14l-5.2 6.2V16l-3.6-1.8v-4z"/></svg>Verification Funnel</a>

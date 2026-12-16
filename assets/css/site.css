@@ -728,8 +728,8 @@ code, .mono, .dl, .bib pre, .emails { font-variant-ligatures: none; font-feature
 @media (max-width: 1079px) {
   .calc, .calc.rev { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 1280px) {
-  .topnav { gap: 18px; }
+@media (max-width: 1360px) {
+  .topnav { gap: 14px; }
   .topnav .tn-sec { display: none; }
 }
 /* below this width the lab name does not fit beside the centred link, so the link takes its own centred row */
@@ -760,6 +760,9 @@ code, .mono, .dl, .bib pre, .emails { font-variant-ligatures: none; font-feature
   body { font-size: 16px; }
   .brandbar { gap: 10px; }
   .org { display: none; }
+  .topnav { gap: 8px; font-size: 14px; }
+  .topnav .tn-paper { padding: 6px 11px; }
+  .topnav .tn-paper svg, .topnav .tn-x { display: none; }
   .hero { padding-top: 96px; }
   .masthead { font-size: 12.5px; text-align: left; }
   .sec { padding-top: 96px; }
