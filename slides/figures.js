@@ -162,7 +162,7 @@
   /* ---------- S15 ---------- */
   FIG.ladder = () => {
     const g = k => [A[k].geo[0][0], A[k].geo[1][0]];
-    const L = [["Tuned flags", "swept", "f-sl", "(Best swept, 1.00×)", "32-trial sweep"], ["HW-only agent", "sahw", "f-sl", "(SA-HW)", "no simulator"], ["1-round + sim", "sa", "f-sk o60", "(SA+SE)", "one session"], ["Best-of-4", "bo4", "f-tl", "(Bo4+SE, 1-round)", "four sessions"], ["ServeEvolve", "se", "f-cb", "(multi-round)", "with ledger memory"]];
+    const L = [["Tuned flags", "swept", "f-sl", "(Best swept, 1.00×)", "Bayesian sweep"], ["HW-only agent", "sahw", "f-sl", "(SA-HW)", "no simulator"], ["1-round + sim", "sa", "f-sk o60", "(SA+SE)", "one session"], ["Best-of-4", "bo4", "f-tl", "(Bo4+SE, 1-round)", "four sessions"], ["ServeEvolve", "se", "f-cb", "(multi-round)", "with ledger memory"]];
     const y = lin(.96, 1.4, 470, 46), cw = 132;
     let s = G(R(0, 4, 14, 14, "f-cb", 3) + T(22, 16, "optimization traces", "b") + C(204, 11, 6.5, "ring ink") + T(220, 16, "held-out traces", "b"));
     [1, 1.1, 1.2, 1.3].forEach(v => { s += P(`M0 ${n1(y(v))}H660`, v === 1 ? "base" : "grid"); });
