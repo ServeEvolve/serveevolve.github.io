@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap"></noscript>
-<link rel="stylesheet" href="slides.css?v=3">
+<link rel="stylesheet" href="slides.css?v=4">
 <script defer src="../assets/js/data.js?v=3"></script>
 <script defer src="figures.js?v=2"></script>
 <script defer src="slides.js?v=2"></script>
@@ -72,9 +72,9 @@
 </section>
 
 <section class="slide" id="s2" data-act="A">
-  <div class="head"><h2>LLM Serving Engine Architecture</h2><p>Serving runs as a per-step loop between a CPU control plane and a GPU data plane. Launch flags touch only preset knobs.</p></div>
+  <div class="head"><h2>LLM Serving Engine Architecture</h2><p>Serving runs as a per-step loop between a CPU control plane and a GPU data plane.</p></div>
   <div class="body"><div class="sx">
-    <svg class="fig" viewBox="0 0 1456 636" role="img" aria-label="The per-step serving loop. On the CPU, a running queue of active decodes and a waiting queue of new prompts or remaining prefill chunks both feed the scheduler, which looks up cached prefixes and allocates pages in the prefix cache and memory pool while it forms one ForwardBatch. The step batch and its page indices go down to the GPU, which runs one forward step through L model layers, then a sampler. Each layer has two sublayers in order. The attention or state sublayer runs QKV and output GEMMs plus paged kernels that read and write HBM pages. The FFN or MoE sublayer runs FFN or routed-expert GEMMs. When the model is sharded, each sublayer ends in a multi-GPU collective: AllReduce for the first, AllReduce or All-to-All for the second. One sampled token per request returns to the CPU: finished requests leave for the client and release their slots, and unfinished requests rejoin the running queue for the next step. Launch flags expose only a few preset thresholds; the rest lives in engine source code.">
+    <svg class="fig" viewBox="0 0 1456 584" role="img" aria-label="The per-step serving loop. On the CPU, a running queue of active decodes and a waiting queue of new prompts or remaining prefill chunks both feed the scheduler, which looks up cached prefixes and allocates pages in the prefix cache and memory pool while it forms one ForwardBatch. The step batch and its page indices go down to the GPU, which runs one forward step through L model layers, then a sampler. Each layer has two sublayers in order. The attention or state sublayer runs QKV and output GEMMs plus paged kernels that read and write HBM pages. The FFN or MoE sublayer runs FFN or routed-expert GEMMs. When the model is sharded, each sublayer ends in a multi-GPU collective: AllReduce for the first, AllReduce or All-to-All for the second. One sampled token per request returns to the CPU: finished requests leave for the client and release their slots, and unfinished requests rejoin the running queue for the next step.">
       <g>
         <rect class="zn cb" width="1456" height="276" rx="10"/>
         <text class="h c-cb" x="24" y="33">Control plane</text><text class="b" x="164" y="33">CPU, Python</text>
@@ -144,9 +144,6 @@
         <path class="axis" d="M1224 478H1368"/><g class="f-vm"><g class="o45"><rect x="1228" y="462" width="14" height="16" rx="1.5"/><rect x="1248" y="454" width="14" height="24" rx="1.5"/><rect x="1288" y="466" width="14" height="12" rx="1.5"/><rect x="1308" y="458" width="14" height="20" rx="1.5"/><rect x="1328" y="470" width="14" height="8" rx="1.5"/><rect x="1348" y="464" width="14" height="14" rx="1.5"/></g><rect x="1268" y="430" width="14" height="48" rx="1.5"/></g>
         <text class="x" x="1224" y="500">logits → 1 next token</text><text class="x" x="1224" y="518">per request</text>
         <path class="ln vm" style="stroke-width:2.5" d="M1296 390V262" marker-end="url(#a-vm)"/><text class="h2 end" x="1280" y="310">Sampled next tokens, 1 per request</text>
-        <rect class="zn n" y="592" width="1456" height="44" rx="7"/>
-        <text class="b" x="24" y="620"><tspan class="h2">Launch flags</tspan> expose only a few presets, such as chunk budget and queue policy.</text>
-        <text class="b end" x="1432" y="620"><tspan class="h2">Engine source code</tspan> holds scheduling logic, cache eviction, runtime dispatch, and GPU kernels.</text>
       </g>
     </svg>
   </div></div>
@@ -158,56 +155,60 @@
 </section>
 
 <section class="slide" id="s4" data-act="A">
-  <div class="head"><h2>Limitations of Flag Tuning and Naive Agent Loops</h2><p>Geomean over four tasks relative to <em>Best swept</em> (a 32-trial Bayesian flag sweep per task).</p></div>
-  <div class="body"><div class="sx">
-    <svg class="fig" viewBox="0 0 1456 650" role="img" aria-label="A 24-hour flag sweep reaches 1.00 times because source code stays frozen. A hardware-only agent reaches 1.03 times because each replay takes 26.5 to 44.9 minutes. Simulator-only search reaches 1.43 times in simulation and 0.98 times on real GPUs. Evolution must therefore be fast, directed, and safe.">
-      <g>
-        <text class="sf" x="0" y="26">Sweep flags for 24 hours</text><text class="s" x="0" y="52">24h Flag Sweep</text>
-        <rect class="bx" x="0" y="70" width="456" height="142" rx="7"/>
-        <g class="axis"><path d="M24 98H206M24 120H206M24 142H206M24 164H206M24 186H206"/></g>
-        <g class="f-sl dot"><circle cx="62" cy="98" r="8"/><circle cx="158" cy="120" r="8"/><circle cx="96" cy="142" r="8"/><circle cx="186" cy="164" r="8"/><circle cx="46" cy="186" r="8"/></g>
-        <rect class="bx p" x="252" y="92" width="180" height="98" rx="5"/>
-        <g class="f-r2"><rect x="268" y="108" width="96" height="7" rx="2"/><rect x="280" y="122" width="76" height="7" rx="2"/><rect x="280" y="136" width="108" height="7" rx="2"/><rect x="268" y="150" width="62" height="7" rx="2"/></g>
-        <text class="x" x="268" y="179">engine source</text>
-        <path class="ln" d="M397 117v-7a8 8 0 0 1 16 0v7"/><rect class="f-ink" x="393" y="117" width="24" height="18" rx="3"/>
-        <path class="ln bd" d="M228 212V246" marker-end="url(#a-bd)"/>
-        <rect class="zn bd" y="250" width="456" height="52" rx="5"/><rect y="250" width="456" height="52" rx="5" fill="url(#h-bad)"/><rect class="f-pp" x="98" y="260" width="260" height="32" rx="4"/><text class="h2 c-bd mid" x="228" y="282">Source code stays frozen</text>
-        <text class="N" x="-3" y="376">1.00×</text>
-        <text class="b" x="0" y="408">24 h of trials from stock defaults only</text><text class="b" x="0" y="430">matches the 32-trial sweep</text>
-      </g>
-      <g data-step="1" transform="translate(500 0)">
-        <text class="sf" x="0" y="26">Let an agent edit on real GPUs</text><text class="s" x="0" y="52">SA-HW: a single coding agent, hardware only</text>
-        <rect class="bx" x="0" y="70" width="456" height="142" rx="7"/>
-        <text class="x" x="18" y="98">one 4-GPU node, held for the whole loop</text>
-        <rect class="bx p" x="18" y="112" width="84" height="46" rx="4"/><rect x="18" y="112" width="84" height="46" rx="4" fill="url(#h-mut)"/><rect class="f-vm" x="106" y="112" width="140" height="46" rx="4"/><rect class="bx p" x="250" y="112" width="62" height="46" rx="4"/><rect x="250" y="112" width="62" height="46" rx="4" fill="url(#h-mut)"/><rect class="f-vm" x="316" y="112" width="122" height="46" rx="4"/>
-        <text class="on mid" x="176" y="141">replay</text><text class="on mid" x="377" y="141">replay</text>
-        <text class="s" x="18" y="188">LLM thinks, GPUs idle</text><text class="s end" x="438" y="188">26.5–44.9 min each</text>
-        <path class="ln bd" d="M228 212V246" marker-end="url(#a-bd)"/>
-        <rect class="zn bd" y="250" width="456" height="52" rx="5"/><rect y="250" width="456" height="52" rx="5" fill="url(#h-bad)"/><rect class="f-pp" x="66" y="260" width="324" height="32" rx="4"/><text class="h2 c-bd mid" x="228" y="282">Every test costs tens of minutes</text>
-        <text class="N" x="-3" y="376">1.03×</text>
-        <text class="b" x="0" y="408">11 of 12 runs end with</text><text class="b" x="0" y="430">no verified gain at all</text>
-      </g>
-      <g data-step="2" transform="translate(1000 0)">
-        <text class="sf" x="0" y="26">Search inside a simulator</text><text class="s" x="0" y="52">Engram: many generations, no hardware checks</text>
-        <rect class="bx" x="0" y="70" width="456" height="142" rx="7"/>
-        <rect class="zn sk" x="18" y="84" width="150" height="114" rx="4"/><text class="x" x="28" y="104">calibrated shapes</text>
-        <path class="ln pl t3" d="M28 178C90 172 130 160 168 148S290 98 350 92"/><path class="ln bd t3 dash" d="M168 148C204 138 222 146 250 160S320 188 350 190"/>
-        <text class="b" x="362" y="97">simulated</text><text class="b" x="362" y="195">real GPUs</text>
-        <path class="ln bd" d="M228 212V246" marker-end="url(#a-bd)"/>
-        <rect class="zn bd" y="250" width="456" height="52" rx="5"/><rect y="250" width="456" height="52" rx="5" fill="url(#h-bad)"/><rect class="f-pp" x="66" y="260" width="324" height="32" rx="4"/><text class="h2 c-bd mid" x="228" y="282">Search exploits simulator error</text>
-        <text class="N c-pl" x="-3" y="376">1.43×</text><path class="ln" d="M192 354H244" marker-end="url(#a-ink)"/><text class="N" x="262" y="376">0.98×</text>
-        <text class="b" x="0" y="408">simulated</text><text class="b" x="265" y="408">on real GPUs</text><text class="b" x="0" y="430">8 of 12 runs OOM, stall, or crash</text>
-      </g>
-      <g data-step="3">
-        <path class="heavy" d="M0 480H1456"/>
-        <text class="b" x="0" y="512">So open-ended evolution of engine code has to be</text>
-        <g class="it"><text class="sf" x="0" y="566" style="font-size:44px">Fast</text><text class="sf" x="500" y="566" style="font-size:44px">Directed</text><text class="sf" x="1000" y="566" style="font-size:44px">Safe</text></g>
-        <text class="b" x="0" y="602">Screen an idea in about a minute,</text><text class="b" x="0" y="625">without holding a GPU</text>
-        <text class="b" x="500" y="602">Find out what limits the workload</text><text class="b" x="500" y="625">before touching any code</text>
-        <text class="b" x="1000" y="602">Let real hardware decide</text><text class="b" x="1000" y="625">what gets promoted</text>
-      </g>
-    </svg>
-  </div></div>
+  <div class="head"><h2>Why Hardware-Only and Simulator-Centric Loops Fall Short</h2><p>Extending black-box flag sweeps to 24 h reaches only <b>1.00×</b> over <em>Best swept</em> because engine source stays frozen.<br>Existing code and policy loops fail on opposite halves:</p></div>
+  <div class="body">
+    <div class="loop" style="--c:var(--verm);--soft:var(--verm-soft)">
+      <h3>Hardware-Only Agent Loops<small>e.g., SA-HW, VibeServe, ARBOR, SEIS</small></h3>
+      <div class="sx"><svg class="fig" viewBox="0 0 700 157" role="img" aria-label="A multi-turn agent holds a 4-GPU node for the whole loop. The GPUs sit idle while the LLM reasons and edits, then run a full trace replay of 26.5 to 44.9 minutes. One score returns per trial, and the loop repeats.">
+        <rect class="bx p" x="1" y="37" width="84" height="72" rx="6"/><text class="h2 mid" x="43" y="69">Agent</text><text class="x mid" x="43" y="90">multi-turn</text>
+        <path class="ln" d="M85 73H138" marker-end="url(#a-ink)"/><text class="x it mid" x="114" y="62">holds</text>
+        <rect class="bx" x="145" y="1" width="554" height="124" rx="8"/><text class="x" x="158" y="22">4-GPU node, held for the whole loop</text>
+        <rect class="bx bd dash" x="157" y="33" width="252" height="80" rx="6"/><text class="h2 c-bd mid" x="283" y="59">Idle GPUs</text><text class="x mid" x="283" y="78">while the LLM reasons and edits</text>
+        <g class="bx bd"><rect x="224.5" y="88" width="24" height="14" rx="2.5"/><rect x="255.5" y="88" width="24" height="14" rx="2.5"/><rect x="286.5" y="88" width="24" height="14" rx="2.5"/><rect x="317.5" y="88" width="24" height="14" rx="2.5"/></g>
+        <path class="ln" d="M409 73H428" marker-end="url(#a-ink)"/>
+        <rect class="bx vm" x="435" y="33" width="252" height="80" rx="6"/><text class="h2 mid" x="561" y="59">Full trace replay</text><text class="x mid" x="561" y="78">26.5–44.9 min per trial</text>
+        <g class="f-vm"><rect x="502.5" y="88" width="24" height="14" rx="2.5"/><rect x="533.5" y="88" width="24" height="14" rx="2.5"/><rect x="564.5" y="88" width="24" height="14" rx="2.5"/><rect x="595.5" y="88" width="24" height="14" rx="2.5"/></g>
+        <path class="ln" d="M561 113V145H43V116" marker-end="url(#a-ink)"/><rect class="f-bg" x="201" y="135" width="202" height="20"/><text class="x mid" x="302" y="150">one score, one trial at a time</text>
+      </svg></div>
+      <ol class="why">
+        <li><i>1</i><span><b>Idle GPU bubbles &amp; slow replays:</b> Holding GPUs across LLM turns and <span class="nb">27–45 min</span> replays affords few serial trials, or multi-day runs without calibrated stopping.</span></li>
+        <li><i>2</i><span><b>No attribution or cheap pre-screening:</b> Off-critical-path edits return flat scores, so agents quit early. With no smoke check, broken diffs and regressions each burn a full <span class="nb">multi-GPU</span> replay.</span></li>
+        <li><i>3</i><span><b>Unfiltered replay jitter (σ<sub>task</sub>):</b> Single-run hardware noise and bimodal stalls mask modest gains or admit drifting edits.</span></li>
+      </ol>
+      <div class="got">
+        <p class="num"><b>1.03×<small>on real GPUs</small></b></p>
+        <p><b>SA-HW: 11 of 12 runs yield zero verified gain</b>Geomean vs. <em>Best swept</em> on 4×MI300A</p>
+      </div>
+    </div>
+    <div class="loop" data-step="1" style="--c:var(--plum);--soft:var(--plum-soft)">
+      <h3>Simulator-Centric Proxy Loops<small>e.g., Vidur, DynoSim, Glia, Engram</small></h3>
+      <div class="sx"><svg class="fig" viewBox="0 0 700 157" role="img" aria-label="A search agent mutates standalone mock policies scored against static cost tables, outside live engine source, for many generations. With no hardware gate, the winner goes straight to real GPUs, where it runs out of memory, stalls, or crashes.">
+        <rect class="bx p" x="1" y="37" width="84" height="72" rx="6"/><text class="h2 mid" x="43" y="69">Agent</text><text class="x mid" x="43" y="90">search</text>
+        <path class="ln" d="M85 73H138" marker-end="url(#a-ink)"/><text class="x it mid" x="114" y="62">mutates</text>
+        <rect class="bx pl" x="145" y="1" width="318" height="124" rx="8"/><text class="x" x="158" y="22">Standalone, outside live engine source</text>
+        <rect class="bx pl w" x="157" y="33" width="136" height="80" rx="6"/><text class="h2 mid" x="225" y="69">Mock policies</text><text class="x mid" x="225" y="90">scheduler, cache</text>
+        <path class="ln" d="M293 73H308" marker-end="url(#a-ink)"/>
+        <rect class="bx pl w" x="315" y="33" width="136" height="80" rx="6"/><text class="h2 mid" x="383" y="69">Cost tables</text><text class="x mid" x="383" y="90">static, CPU-blind</text>
+        <path class="ln bd dash" d="M463 73H562" marker-end="url(#a-bd)"/><text class="b c-bd mid" x="516" y="42">no hardware</text><text class="b c-bd mid" x="516" y="61">gate</text>
+        <rect class="bx vm" x="569" y="33" width="130" height="80" rx="6"/><text class="h2 mid" x="634" y="69">Real GPUs</text><text class="x c-bd mid" x="634" y="90">OOM, stall, crash</text>
+        <path class="ln" d="M383 113V145H43V116" marker-end="url(#a-ink)"/><rect class="f-bg" x="90" y="135" width="246" height="20"/><text class="x mid" x="213" y="150">simulated score, many generations</text>
+      </svg></div>
+      <ol class="why">
+        <li><i>1</i><span><b>Out-of-engine mock gap:</b> Search mutates mock schedulers and caches outside live SGLang/vLLM code, so GPU kernels are missing and wins need manual porting.</span></li>
+        <li><i>2</i><span><b>Stale, flat, and CPU-blind cost models:</b> Static tables miss new backends (AITER, GH200, linear attention) and go stale after kernel edits; tree models flatten out of distribution; zero-CPU clocks ignore quadratic Python scans.</span></li>
+        <li><i>3</i><span><b>Goodhart simulator gaming:</b> Without hardware gating, multi-generation search exploits unmodeled memory and collective limits, even in our calibrated simulator.</span></li>
+      </ol>
+      <div class="got">
+        <p class="num"><b class="pl">1.43×<small>simulated</small></b><svg viewBox="0 0 48 12" aria-hidden="true"><path class="ln" d="M1 6H44" marker-end="url(#a-ink)"/></svg><b>0.98×<small>on real GPUs</small></b></p>
+        <p><b>Engram: 8 of 12 runs OOM, stall, or crash</b>Same geomean; failed runs revert to 1.00×</p>
+      </div>
+    </div>
+    <div class="ribbon" data-step="2"><b>ServeEvolve</b>
+      <div><i>Fast</i><span>in-situ real engine code on CPU, zero porting</span></div>
+      <div><i>Directed</i><span>upfront counterfactual attribution before editing</span></div>
+      <div><i>Safe</i><span>online re-calibration and multi-tier GPU gates</span></div>
+    </div>
+  </div>
 </section>
 
 <!-- ==================== Act B: the method ==================== -->
