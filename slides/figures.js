@@ -105,7 +105,7 @@
       us.forEach((v, i) => { s += T(cx[i], y + 30, v.toFixed(1), i === 1 ? "v mid" : "b mid"); });
       s += T(670, y + 32, x, on ? "N3 end c-tl" : "N3 end c-mut");
     });
-    return s + P("M0 262H670", "grid") + '<text x="0" y="284" class="b"><tspan class="h2">max |Δ| = 0</tspan> over every output and state tensor, on all four shapes.</text>' + T(0, 306, "The branch edits only the decode kernel, yet the mixed shapes still count.", "b");
+    return s + P("M0 262H670", "grid") + '<text x="0" y="284" class="b"><tspan class="h2">max |Δ| = 0</tspan> over every output and state tensor, on all four shapes.</text>';
   };
 
   /* ---------- S11: the three mechanisms of Stage 5 (schematics) ---------- */
